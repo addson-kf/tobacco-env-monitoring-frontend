@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel数据导入系统</title>
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style type="text/tailwindcss">
+        @theme {
+            --color-primary: #3b82f6;
+            --color-secondary: #64748b;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --font-inter: 'Inter', sans-serif;
+        }
+        
+        @utility smooth-transition {
+            transition: all 0.3s ease-in-out;
+        }
+        
+        @utility card-shadow {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        
+        @utility section-padding {
+            padding: 1.5rem;
+        }
+        
+        .mapping-pair {
+            border-left: 3px solid var(--color-primary);
+            padding-left: 1rem;
+        }
+    </style>
+</head>
+
+<body class="font-inter bg-gray-50 min-h-screen">
+    <div class="max-w-6xl mx-auto px-4 py-8">
+        <header class="mb-8 text-center">
+            <h1 class="text-[clamp(1.8rem,4vw,2.5rem)] font-bold text-gray-800">Excel数据导入系统</h1>
+            <p class="text-secondary mt-2">支持可视化配置与直接XML输入</p>
+        </header>
+
+        <div class="space-y-6">
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-file-excel text-primary mr-2"></i> 选择Excel文件
+                </h2>
+                <div class="space-y-4">
+                    <label class="block text-gray-700 font-medium">选择Excel文件：</label>
+                    <input type="file" id="excelFile" accept=".xlsx, .xls"
+                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                    <div id="fileInfo" class="hidden text-sm text-gray-600 mt-2"></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-cog text-primary mr-2"></i> 基础配置
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-1">模型类路径</label>
+                        <input type="text" id="modelClass" value="org.example.model.SoilData"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                    </div>
+                    <div>
+                        <label class="block text-gray-700 font-medium mb-1">服务类名称</label>
+                        <input type="text" id="serviceClass" value="soilDataServiceImpl"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <label class="block text-gray-700 font-medium mb-1">工作表配置</label>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">工作表名称</label>
+                            <input type="text" id="sheetName" value="Sheet1"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">表头行索引</label>
+                            <input type="number" id="headerRowIndex" value="0" min="0"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        </div>
+                        <div>
+                            <label class="block text-sm text-gray-600 mb-1">数据起始行</label>
+                            <input type="number" id="dataStartRowIndex" value="1" min="0"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-project-diagram text-primary mr-2"></i> 字段映射配置
+                </h2>
+                <div class="mb-4 flex flex-wrap gap-2">
+                    <p class="text-gray-700 flex items-center">
+                        <i class="fas fa-info-circle text-primary mr-1"></i>
+                        <span>支持属性-值对映射</span>
+                    </p>
+                    <button id="addSingleMapping"
+                        class="px-4 py-2 bg-primary text-white rounded-lg flex items-center smooth-transition hover:bg-primary/90">
+                        <i class="fas fa-plus mr-2"></i> 添加单字段映射
+                    </button>
+                    <button id="addPairMapping"
+                        class="px-4 py-2 bg-secondary text-white rounded-lg flex items-center smooth-transition hover:bg-secondary/90">
+                        <i class="fas fa-link mr-2"></i> 添加属性-值对映射
+                    </button>
+                </div>
+
+                <div id="fieldMappingsContainer" class="space-y-4">
+                    <!-- 字段映射项将通过JavaScript动态添加到这里 -->
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-code text-primary mr-2"></i> XML配置
+                </h2>
+                <div class="mb-4 flex justify-between items-center">
+                    <div class="flex items-center">
+                        <button id="generateXmlBtn"
+                            class="px-3 py-1.5 bg-success text-white rounded-lg text-sm smooth-transition hover:bg-success/90 mr-2">
+                            <i class="fas fa-magic mr-1"></i> 生成XML
+                        </button>
+                        <span class="text-gray-700">或直接输入XML配置：</span>
+                    </div>
+                </div>
+                <textarea id="configXml"
+                    class="w-full h-[1200px] p-3 border border-gray-300 rounded-lg font-mono text-sm bg-gray-50 focus:ring-2 focus:ring-primary focus:border-primary smooth-transition"
+                    placeholder="生成的XML配置将显示在这里...">
+<?xml version="1.0" encoding="UTF-8"?>
+<importConfig>
+    <excelFiles>
+        <excelFile>
+            <modelClass>org.example.model.SoilData</modelClass>
+            <serviceClass>soilDataServiceImpl</serviceClass>
+            <sheets>
+                <sheet name="Sheet1">
+                    <headerRowIndex>0</headerRowIndex>
+                    <dataStartRowIndex>1</dataStartRowIndex>
+                    <fieldMappings>
+                        <field excelHeader="编号" modelField="monitoringPointID" type="INTEGER" />
+                        
+                        <field excelHeader="pH值" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="PH" />
+                        <field excelHeader="pH值" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="有机质（g/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Organic_Matter" />
+                        <field excelHeader="有机质（g/kg）" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="全氮（g/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Total_Nitrogen" />
+                        <field excelHeader="全氮（g/kg）" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="碱解氮（mg/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Alkali_Hydrolyzable_Nitrogen" />
+                        <field excelHeader="碱解氮（mg/kg）" modelField="value" type="DOUBLE" />
+
+                        <field excelHeader="硝态氮（mg/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Nitrate_Nitrogen" />
+                        <field excelHeader="硝态氮（mg/kg）" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="有效磷-氟化铵盐酸（mg/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Available_Phosphorus_NH4F_HCl" />
+                        <field excelHeader="有效磷-氟化铵盐酸（mg/kg）" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="交换性钙(mg/kg)" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Exchangeable_Calcium" />
+                        <field excelHeader="交换性钙(mg/kg)" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="交换性镁(mg/kg)" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Exchangeable_Magnesium" />
+                        <field excelHeader="交换性镁(mg/kg)" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="有效铁(mg/kg)" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Available_Iron" />
+                        <field excelHeader="有效铁(mg/kg)" modelField="value" type="DOUBLE" />
+
+                        <field excelHeader="有效锰(mg/kg)" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Available_Manganese" />
+                        <field excelHeader="有效锰(mg/kg)" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="有效铜(mg/kg)" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Available_Copper" />
+                        <field excelHeader="有效铜(mg/kg)" modelField="value" type="DOUBLE" />
+
+                        <field excelHeader="有效磷-碳酸氢钠提取法（mg/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Available_Phosphorus_NaHCO3" />
+                        <field excelHeader="有效磷-碳酸氢钠提取法（mg/kg）" modelField="value" type="DOUBLE" />
+                        
+                        <field excelHeader="速效钾（mg/kg）" modelField="soilAttribute" type="ENUM" enumClass="org.example.model.enums.SoilAttribute" enumValue="Rapidly_Available_Potassium" />
+                        <field excelHeader="速效钾（mg/kg）" modelField="value" type="DOUBLE" />
+                    </fieldMappings>
+                </sheet>
+            </sheets>
+        </excelFile>
+    </excelFiles>
+</importConfig></textarea>
+            </div>
+
+            <div class="bg-white rounded-xl card-shadow p-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                    <i class="fas fa-play text-primary mr-2"></i> 执行导入
+                </h2>
+                <p class="text-gray-700 mb-4">确认文件和配置无误后，点击下方按钮执行导入</p>
+                <button id="importBtn"
+                    class="w-full py-3 bg-primary text-white rounded-lg text-lg font-medium smooth-transition hover:bg-primary/90 flex items-center justify-center">
+                    <i class="fas fa-upload mr-2"></i> 开始导入数据
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 模型类字段定义，用于下拉框选项
+        const modelFields = [
+            { name: 'soilDataID', type: 'INTEGER', label: 'soilDataID' },
+            { name: 'monitoringPointID', type: 'INTEGER', label: '监测点编号' },
+            { name: 'soilAttribute', type: 'ENUM', label: '土壤属性' },
+            { name: 'value', type: 'DOUBLE', label: '属性值' },
+            { name: 'samplingDate', type: 'DATETIME', label: '采样日期' },
+            { name: 'delete', type: 'BOOLEAN', label: '删除标记' },
+            { name: 'classification', type: 'ENUM', label: '土壤质量分类' },
+            { name: 'ovenNumber', type: 'STRING', label: '烤房编号' },
+            { name: 'ifLongTermMonitoringPoint', type: 'BOOLEAN', label: '是否长期监测点' },
+            { name: 'notes', type: 'STRING', label: '备注' },
+            { name: 'farmerName', type: 'STRING', label: '农户姓名' },
+            { name: 'soilSamplingTime', type: 'STRING', label: '土壤采样时间' },
+            { name: 'enzymeActivity', type: 'ENUM', label: '土壤酶活性' },
+            { name: 'tobaccoFieldType', type: 'ENUM', label: '烟田类型' },
+            { name: 'tobaccoLeafData', type: 'ENUM', label: '烟叶数据' },
+            { name: 'smokingEvaluation', type: 'ENUM', label: '吸烟评估' },
+            { name: 'weatherType', type: 'ENUM', label: '天气类型' },
+        ];
+
+        // 数据类型选项
+        const dataTypes = [
+            { value: 'INTEGER', label: '整数' },
+            { value: 'STRING', label: '字符串' },
+            { value: 'BOOLEAN', label: '布尔值' },
+            { value: 'DOUBLE', label: '浮点数' },
+            { value: 'ENUM', label: '枚举值' },
+            { value: 'DATETIME', label: '日期时间' }
+        ];
+
+        // 土壤属性枚举值
+        const soilAttributeEnums = [
+            { value: 'PH', label: 'pH值' },
+            { value: 'CEC', label: '阳离子交换量' },
+            { value: 'Alkali_Hydrolyzable_Nitrogen', label: '碱解氮' },
+            { value: 'Nitrate_Nitrogen', label: '硝态氮' },
+            { value: 'Available_Phosphorus', label: '有效磷' },
+            { value: 'Available_Potassium', label: '有效钾' },
+            { value: 'Slowly_Available_Potassium', label: '缓效钾' },
+            { value: 'Organic_Matter', label: '有机质' },
+            { value: 'Exchangeable_Calcium', label: '交换性钙' },
+            { value: 'Exchangeable_Magnesium', label: '交换性镁' },
+            { value: 'Available_Sulfur', label: '有效硫' },
+            { value: 'Water_Soluble_Chlorine', label: '水溶性氯' },
+            { value: 'Available_Copper', label: '有效铜' },
+            { value: 'Available_Iron', label: '有效铁' },
+            { value: 'Available_Manganese', label: '有效锰' },
+            { value: 'Available_Boron', label: '有效硼' },
+            { value: 'Available_Zinc', label: '有效锌' },
+            { value: 'Available_Molybdenum', label: '有效钼' },
+            { value: 'Available_Silicon', label: '有效硅' },
+            { value: 'Total_Nitrogen', label: '全氮' },
+            { value: 'Total_Phosphorus', label: '全磷' },
+            { value: 'Total_Potassium', label: '全钾' },
+            { value: 'Cultivated_Layer_Thickness', label: '耕层厚度' },
+            { value: 'Bulk_Density', label: '土壤容重' },
+            { value: 'Soil_Compaction', label: '土壤紧实度' },
+            { value: 'Aggregate_Structure', label: '水稳性大团聚体' },
+            { value: 'Microbial_Biomass_Carbon', label: '微生物生物量碳' },
+            { value: 'Soil_Salinity', label: '土壤盐渍化程度' },
+            { value: 'Mulch_Residue', label: '农膜残留量' },
+            { value: 'Rapidly_Available_Potassium', label: '速效钾' },
+            { value: 'Available_Phosphorus_NH4F_HCl', label: '有效磷-氟化铵盐酸法' },
+            { value: 'Available_Phosphorus_NaHCO3', label: '有效磷-碳酸氢钠提取法' },
+        ];
+
+        // 土壤酶活性枚举值
+        const soilEnzymeActivityEnums = [
+            { value: 'AcidPhosphatase', label: '酸性磷酸酶' },
+            { value: 'AcidProtease', label: '酸性蛋白酶' },
+            { value: 'Urease', label: '尿素酶' },
+            { value: 'NitrateReductase', label: '硝酸还原酶' },
+            { value: 'MicrobialCommunityStructure', label: '微生物群落结构' },
+            { value: 'MicrobialCompositionAnalysis', label: '微生物组成分析' },
+            { value: 'SpeciesDifferentiationAnalysis', label: '物种区分分析' },
+            { value: 'MicrobialCorrelationClustering', label: '微生物关联聚类分析' },
+            { value: 'FunctionalPrediction16S', label: '16S基因功能预测' },
+        ];
+
+        // 烟田类型枚举值
+        const tobaccoFieldTypeEnums = [
+            { value: 'Seed_Field', label: '制种田' },
+            { value: 'Non_Seed_Field', label: '非制种田' },
+            { value: 'Cigar', label: '雪茄' },
+        ];
+
+        // 烟叶数据枚举值
+        const tobaccoLeafDataEnums = [
+            { value: 'Nicotine', label: '尼古丁' },
+            { value: 'TotalSugar', label: '总糖' },
+            { value: 'ReducingSugar', label: '还原糖' },
+            { value: 'TotalNitrogen', label: '总氮' },
+            { value: 'TotalPhosphorus', label: '总磷' },
+            { value: 'TotalPotassium', label: '总钾' },
+            { value: 'TotalChlorine', label: '总氯' },
+            { value: 'SugarNitrogenRatio', label: '糖氮比' },
+            { value: 'SugarNicotineRatio', label: '糖尼古丁比' },
+            { value: 'WaterSolubleSugarProteinRatio', label: '水溶性糖蛋白比' },
+            { value: 'ReducingSugarTotalSugarRatio', label: '还原糖总糖比' },
+            { value: 'PotassiumChlorineRatio', label: '钾氯比' },
+            { value: 'Calcium', label: '钙' },
+            { value: 'Magnesium', label: '镁' },
+            { value: 'Sulfur', label: '硫' },
+            { value: 'Iron', label: '铁' },
+            { value: 'Manganese', label: '锰' },
+        ];
+
+        // 烟草吸烟评估枚举值
+        const tobaccoSmokingEvaluationEnums = [
+            { value: 'Strength', label: '劲头' },
+            { value: 'SmokeQuality', label: '烟雾质量' },
+            { value: 'OffFlavor', label: '异味' },
+            { value: 'Irritation', label: '刺激性' },
+            { value: 'StyleCharacteristics', label: '风味特征' },
+        ];
+
+        // 天气类型枚举值
+        const weatherTypeEnums = [
+            { value: 'soil_temperature', label: '土壤温度' },
+            { value: 'soil_moisture', label: '土壤湿度' },
+            { value: 'air_temperature', label: '空气温度' },
+            { value: 'air_humidity', label: '空气湿度' },
+            { value: 'wind_speed', label: '风速' },
+            { value: 'wind_direction', label: '风向' },
+            { value: 'precipitation', label: '降水量' },
+            { value: 'solar_radiation', label: '太阳辐射' },
+        ];
+
+        // 布尔值映射选项
+        const booleanMappings = [
+            { value: '是', label: '是' },
+            { value: '否', label: '否' },
+            { value: 'true', label: 'true' },
+            { value: 'false', label: 'false' }
+        ];
+
+        // 字段映射项计数器
+        let fieldMappingCount = 0;
+        let pairMappingCount = 0;
+
+        // DOM加载完成后执行
+        document.addEventListener('DOMContentLoaded', () => {
+            // 初始化第一个字段映射项
+            addSingleMapping();
+
+            // 文件选择事件
+            document.getElementById('excelFile').addEventListener('change', function () {
+                const file = this.files[0];
+                if (file) {
+                    document.getElementById('fileInfo').classList.remove('hidden');
+                    document.getElementById('fileInfo').textContent = `已选择: ${file.name} (${formatFileSize(file.size)})`;
+                } else {
+                    document.getElementById('fileInfo').classList.add('hidden');
+                }
+            });
+
+            // 添加单字段映射按钮事件
+            document.getElementById('addSingleMapping').addEventListener('click', addSingleMapping);
+
+            // 添加属性-值对映射按钮事件
+            document.getElementById('addPairMapping').addEventListener('click', addPairMapping);
+
+            // 生成XML按钮事件
+            document.getElementById('generateXmlBtn').addEventListener('click', generateXml);
+
+            // 导入按钮事件
+            document.getElementById('importBtn').addEventListener('click', handleImport);
+        });
+
+        // 添加单字段映射项
+        function addSingleMapping() {
+            const container = document.getElementById('fieldMappingsContainer');
+            const mappingId = `single-mapping-${fieldMappingCount}`;
+
+            const fieldMapping = document.createElement('div');
+            fieldMapping.className = `border border-gray-200 rounded-lg p-4 bg-gray-50 smooth-transition hover:border-primary/50 hover:bg-gray-100 single-mapping`;
+            fieldMapping.id = mappingId;
+
+            fieldMapping.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="font-medium text-gray-800">单字段映射 #${fieldMappingCount + 1}</h3>
+                    <button class="remove-mapping text-gray-400 hover:text-danger smooth-transition" data-id="${mappingId}">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">Excel列名</label>
+                        <input type="text" class="excel-header w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="例如：编号">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">模型字段</label>
+                        <select class="model-field w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" onchange="updateEnumOptions(this, '${mappingId}')">
+                            ${modelFields.map(field => `
+                                <option value="${field.name}">${field.label} (${field.name})</option>
+                            `).join('')}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">数据类型</label>
+                        <select class="data-type w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" onchange="showDataTypeOptions(this, '${mappingId}')">
+                            ${dataTypes.map(type => `
+                                <option value="${type.value}">${type.label}</option>
+                            `).join('')}
+                        </select>
+                    </div>
+                    <div id="${mappingId}-type-options" class="type-options">
+                        <!-- 类型选项将动态插入这里 -->
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">默认值</label>
+                        <input type="text" class="default-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="可选">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">备注</label>
+                        <input type="text" class="remark w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="可选">
+                    </div>
+                </div>
+            </div>
+        `;
+
+            container.appendChild(fieldMapping);
+            const modelFieldSelect = fieldMapping.querySelector('.model-field');
+            const dataTypeSelect = fieldMapping.querySelector('.data-type');
+
+            // 初始化时设置数据类型为模型字段的默认类型
+            const modelField = modelFields.find(f => f.name === modelFieldSelect.value);
+            if (modelField) {
+                dataTypeSelect.value = modelField.type;
+            }
+
+            showDataTypeOptions(dataTypeSelect, mappingId);
+            updateEnumOptions(modelFieldSelect, mappingId);
+
+            fieldMapping.querySelector('.remove-mapping').addEventListener('click', function () {
+                if (container.children.length > 1) {
+                    fieldMapping.remove();
+                } else {
+                    alert('至少保留一个字段映射项');
+                }
+            });
+
+            fieldMappingCount++;
+        }
+
+        // 添加属性-值对映射项
+        function addPairMapping() {
+            const container = document.getElementById('fieldMappingsContainer');
+            const pairId = `pair-mapping-${pairMappingCount}`;
+
+            const pairMapping = document.createElement('div');
+            pairMapping.className = `border border-gray-200 rounded-lg p-4 bg-gray-50 smooth-transition hover:border-primary/50 hover:bg-gray-100 mapping-pair`;
+            pairMapping.id = pairId;
+
+            pairMapping.innerHTML = `
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="font-medium text-gray-800">属性-值对映射 #${pairMappingCount + 1}</h3>
+                    <button class="remove-pair-mapping text-gray-400 hover:text-danger smooth-transition" data-id="${pairId}">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="block text-sm text-gray-600 mb-1">Excel列名 (属性和值共用列名)</label>
+                    <input type="text" class="excel-header w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="例如：pH值">
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">属性映射 - 模型字段</label>
+                        <select class="attr-model-field w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" onchange="updatePairEnumOptions(this, '${pairId}')">
+                            <option value="soilAttribute">土壤属性 (soilAttribute)</option>
+                            <option value="enzymeActivity">土壤酶活性 (enzymeActivity)</option>
+                            <option value="tobaccoFieldType">烟田类型 (tobaccoFieldType)</option>
+                            <option value="tobaccoLeafData">烟叶数据 (tobaccoLeafData)</option>
+                            <option value="smokingEvaluation">吸烟评估 (smokingEvaluation)</option>
+                            <option value="weatherType">天气类型 (weatherType)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">属性映射 - 数据类型</label>
+                        <select class="attr-data-type w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" onchange="showPairDataTypeOptions(this, '${pairId}', 'attr')">
+                            <option value="ENUM">枚举值</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="${pairId}-attr-options" class="type-options mb-3">
+                    <label class="block text-sm text-gray-600 mb-1">属性映射 - 枚举配置</label>
+                    <input type="text" class="attr-enum-class w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" value="org.example.model.enums.SoilAttribute" placeholder="枚举类路径">
+                    <select class="attr-enum-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        ${soilAttributeEnums.map(enumItem => `
+                            <option value="${enumItem.value}">${enumItem.label} (${enumItem.value})</option>
+                        `).join('')}
+                    </select>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">值映射 - 模型字段</label>
+                        <select class="value-model-field w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                            <option value="value">属性值 (value)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-gray-600 mb-1">值映射 - 数据类型</label>
+                        <select class="value-data-type w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" onchange="showPairDataTypeOptions(this, '${pairId}', 'value')">
+                            <option value="DOUBLE">浮点数</option>
+                            <option value="INTEGER">整数</option>
+                            <option value="STRING">字符串</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="${pairId}-value-options" class="type-options">
+                    <label class="block text-sm text-gray-600 mb-1 mt-2">值映射 - 默认值</label>
+                    <input type="text" class="value-default-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="可选">
+                </div>
+            </div>
+        `;
+
+            container.appendChild(pairMapping);
+            fieldMappingCount += 2;
+
+            // 初始化时设置枚举类和枚举值
+            const attrModelFieldSelect = pairMapping.querySelector('.attr-model-field');
+            updatePairEnumOptions(attrModelFieldSelect, pairId);
+
+            pairMapping.querySelector('.remove-pair-mapping').addEventListener('click', function () {
+                if (container.children.length > 1) {
+                    pairMapping.remove();
+                } else {
+                    alert('至少保留一个字段映射项');
+                }
+            });
+
+            pairMappingCount++;
+        }
+
+        // 更新单字段映射的枚举选项
+        function updateEnumOptions(selectElement, mappingId) {
+            const modelField = selectElement.value;
+            const optionsContainer = document.getElementById(`${mappingId}-type-options`);
+            const dataTypeSelect = document.getElementById(`${mappingId}`).querySelector('.data-type');
+
+            // 如果模型字段是枚举类型，自动设置数据类型为ENUM
+            if (modelFields.find(f => f.name === modelField && f.type === 'ENUM')) {
+                dataTypeSelect.value = 'ENUM';
+                showDataTypeOptions(dataTypeSelect, mappingId);
+            }
+        }
+
+        // 更新属性-值对映射的枚举选项
+        function updatePairEnumOptions(selectElement, pairId) {
+            const modelField = selectElement.value;
+            const optionsContainer = document.getElementById(`${pairId}-attr-options`);
+            const enumClassInput = optionsContainer.querySelector('.attr-enum-class');
+            const enumValueSelect = optionsContainer.querySelector('.attr-enum-value');
+            let enumClass = '';
+            let enumValues = [];
+
+            // 根据选择的模型字段设置枚举类和枚举值
+            if (modelField === 'soilAttribute') {
+                enumClass = 'org.example.model.enums.SoilAttribute';
+                enumValues = soilAttributeEnums;
+            } else if (modelField === 'enzymeActivity') {
+                enumClass = 'org.example.model.enums.SoilEnzymeActivityAnalysis';
+                enumValues = soilEnzymeActivityEnums;
+            } else if (modelField === 'tobaccoFieldType') {
+                enumClass = 'org.example.model.enums.TobaccoFieldType';
+                enumValues = tobaccoFieldTypeEnums;
+            } else if (modelField === 'tobaccoLeafData') {
+                enumClass = 'org.example.model.enums.TobaccoLeafDataEnum';
+                enumValues = tobaccoLeafDataEnums;
+            } else if (modelField === 'smokingEvaluation') {
+                enumClass = 'org.example.model.enums.TobaccoSmokingEvaluation';
+                enumValues = tobaccoSmokingEvaluationEnums;
+            } else if (modelField === 'weatherType') {
+                enumClass = 'org.example.model.enums.WeatherType';
+                enumValues = weatherTypeEnums;
+            }
+
+            // 更新枚举类路径
+            enumClassInput.value = enumClass;
+
+            // 更新枚举值下拉框
+            let enumOptions = '';
+            enumValues.forEach(enumItem => {
+                enumOptions += `<option value="${enumItem.value}">${enumItem.label} (${enumItem.value})</option>`;
+            });
+            enumValueSelect.innerHTML = enumOptions;
+
+            // 触发数据类型选项显示
+            const dataTypeSelect = document.getElementById(`${pairId}`).querySelector('.attr-data-type');
+            showPairDataTypeOptions(dataTypeSelect, pairId, 'attr');
+        }
+
+        // 根据数据类型显示相应的选项（单字段映射）
+        function showDataTypeOptions(selectElement, mappingId) {
+            const optionsContainer = document.getElementById(`${mappingId}-type-options`);
+            const dataType = selectElement.value;
+            const modelField = document.getElementById(`${mappingId}`).querySelector('.model-field').value;
+            optionsContainer.innerHTML = '';
+
+            if (dataType === 'ENUM') {
+                let enumOptions = '';
+                let enumClass = 'org.example.model.enums.SoilAttribute'; // 默认枚举类
+                let enumValues = soilAttributeEnums; // 默认枚举值
+
+                // 根据模型字段选择对应的枚举值和类
+                if (modelField === 'soilAttribute') {
+                    enumValues = soilAttributeEnums;
+                } else if (modelField === 'enzymeActivity') {
+                    enumClass = 'org.example.model.enums.SoilEnzymeActivityAnalysis';
+                    enumValues = soilEnzymeActivityEnums;
+                } else if (modelField === 'tobaccoFieldType') {
+                    enumClass = 'org.example.model.enums.TobaccoFieldType';
+                    enumValues = tobaccoFieldTypeEnums;
+                } else if (modelField === 'tobaccoLeafData') {
+                    enumClass = 'org.example.model.enums.TobaccoLeafDataEnum';
+                    enumValues = tobaccoLeafDataEnums;
+                } else if (modelField === 'smokingEvaluation') {
+                    enumClass = 'org.example.model.enums.TobaccoSmokingEvaluation';
+                    enumValues = tobaccoSmokingEvaluationEnums;
+                } else if (modelField === 'weatherType') {
+                    enumClass = 'org.example.model.enums.WeatherType';
+                    enumValues = weatherTypeEnums;
+                }
+
+                enumOptions = enumValues.map(enumItem => `
+                    <option value="${enumItem.value}">${enumItem.label} (${enumItem.value})</option>
+                `).join('');
+
+                optionsContainer.innerHTML = `
+                    <label class="block text-sm text-gray-600 mb-1">枚举类</label>
+                    <input type="text" class="enum-class w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" value="${enumClass}" placeholder="枚举类路径">
+                    <label class="block text-sm text-gray-600 mb-1 mt-2">枚举值</label>
+                    <select class="enum-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        ${enumOptions}
+                    </select>
+                `;
+            } else if (dataType === 'BOOLEAN') {
+                optionsContainer.innerHTML = `
+                    <label class="block text-sm text-gray-600 mb-1">true值</label>
+                    <select class="true-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        ${booleanMappings.map(item => `
+                            <option value="${item.value}">${item.label}</option>
+                        `).join('')}
+                    </select>
+                    <label class="block text-sm text-gray-600 mb-1 mt-2">false值</label>
+                    <select class="false-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        ${booleanMappings.map(item => `
+                            <option value="${item.value}">${item.label}</option>
+                        `).join('')}
+                    </select>
+                `;
+            }
+        }
+
+        // 根据数据类型显示相应的选项（属性-值对映射）
+        function showPairDataTypeOptions(selectElement, pairId, type) {
+            const optionsContainer = document.getElementById(`${pairId}-${type}-options`);
+            const dataType = selectElement.value;
+            const modelField = document.getElementById(`${pairId}`).querySelector('.attr-model-field').value;
+            optionsContainer.innerHTML = '';
+
+            if (type === 'attr' && dataType === 'ENUM') {
+                let enumOptions = '';
+                let enumClass = 'org.example.model.enums.SoilAttribute'; // 默认枚举类
+                let enumValues = soilAttributeEnums; // 默认枚举值
+
+                // 根据模型字段选择对应的枚举值和类
+                if (modelField === 'soilAttribute') {
+                    enumValues = soilAttributeEnums;
+                } else if (modelField === 'enzymeActivity') {
+                    enumClass = 'org.example.model.enums.SoilEnzymeActivityAnalysis';
+                    enumValues = soilEnzymeActivityEnums;
+                } else if (modelField === 'tobaccoFieldType') {
+                    enumClass = 'org.example.model.enums.TobaccoFieldType';
+                    enumValues = tobaccoFieldTypeEnums;
+                } else if (modelField === 'tobaccoLeafData') {
+                    enumClass = 'org.example.model.enums.TobaccoLeafDataEnum';
+                    enumValues = tobaccoLeafDataEnums;
+                } else if (modelField === 'smokingEvaluation') {
+                    enumClass = 'org.example.model.enums.TobaccoSmokingEvaluation';
+                    enumValues = tobaccoSmokingEvaluationEnums;
+                } else if (modelField === 'weatherType') {
+                    enumClass = 'org.example.model.enums.WeatherType';
+                    enumValues = weatherTypeEnums;
+                }
+
+                enumOptions = enumValues.map(enumItem => `
+                    <option value="${enumItem.value}">${enumItem.label} (${enumItem.value})</option>
+                `).join('');
+
+                optionsContainer.innerHTML = `
+                    <label class="block text-sm text-gray-600 mb-1">枚举类</label>
+                    <input type="text" class="attr-enum-class w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" value="${enumClass}" placeholder="枚举类路径">
+                    <label class="block text-sm text-gray-600 mb-1 mt-2">枚举值</label>
+                    <select class="attr-enum-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition">
+                        ${enumOptions}
+                    </select>
+                `;
+            } else if (type === 'value') {
+                switch (dataType) {
+                    case 'DOUBLE':
+                    case 'INTEGER':
+                        optionsContainer.innerHTML = `
+                            <label class="block text-sm text-gray-600 mb-1 mt-2">默认值</label>
+                            <input type="text" class="value-default-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="可选">
+                        `;
+                        break;
+                    case 'STRING':
+                        optionsContainer.innerHTML = `
+                            <label class="block text-sm text-gray-600 mb-1 mt-2">默认值</label>
+                            <input type="text" class="value-default-value w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary smooth-transition" placeholder="可选">
+                        `;
+                        break;
+                }
+            }
+        }
+
+        // 生成XML配置
+        function generateXml() {
+            const modelClass = document.getElementById('modelClass').value;
+            const serviceClass = document.getElementById('serviceClass').value;
+            const sheetName = document.getElementById('sheetName').value;
+            const headerRowIndex = document.getElementById('headerRowIndex').value;
+            const dataStartRowIndex = document.getElementById('dataStartRowIndex').value;
+
+            const fieldMappings = [];
+
+            // 处理单字段映射
+            document.querySelectorAll('.single-mapping').forEach(mapping => {
+                const excelHeader = mapping.querySelector('.excel-header').value;
+                const modelField = mapping.querySelector('.model-field').value;
+                const dataType = mapping.querySelector('.data-type').value;
+                const defaultValue = mapping.querySelector('.default-value').value;
+
+                let fieldXml = `<field excelHeader="${excelHeader}" modelField="${modelField}" type="${dataType}"`;
+
+                if (defaultValue) {
+                    fieldXml += ` defaultValue="${defaultValue}"`;
+                }
+
+                // 处理枚举类型
+                if (dataType === 'ENUM') {
+                    const enumClass = mapping.querySelector('.enum-class').value;
+                    const enumValue = mapping.querySelector('.enum-value').value;
+                    fieldXml += ` enumClass="${enumClass}" enumValue="${enumValue}"`;
+                }
+                // 处理布尔类型
+                else if (dataType === 'BOOLEAN') {
+                    const trueValue = mapping.querySelector('.true-value').value;
+                    const falseValue = mapping.querySelector('.false-value').value;
+                    fieldXml += ` trueValue="${trueValue}" falseValue="${falseValue}"`;
+                }
+
+                fieldXml += ` />`;
+                fieldMappings.push(fieldXml);
+            });
+
+            // 处理属性-值对映射
+            document.querySelectorAll('.mapping-pair').forEach(pair => {
+                const excelHeader = pair.querySelector('.excel-header').value;
+
+                // 属性映射字段
+                const attrModelField = pair.querySelector('.attr-model-field').value;
+                const attrDataType = pair.querySelector('.attr-data-type').value;
+                const attrEnumClass = pair.querySelector('.attr-enum-class').value;
+                const attrEnumValue = pair.querySelector('.attr-enum-value').value;
+
+                let attrFieldXml = `<field excelHeader="${excelHeader}" modelField="${attrModelField}" type="${attrDataType}"`;
+                attrFieldXml += ` enumClass="${attrEnumClass}" enumValue="${attrEnumValue}"`;
+                attrFieldXml += ` />`;
+                fieldMappings.push(attrFieldXml);
+
+                // 值映射字段
+                const valueModelField = pair.querySelector('.value-model-field').value;
+                const valueDataType = pair.querySelector('.value-data-type').value;
+                const valueDefaultValue = pair.querySelector('.value-default-value').value;
+
+                let valueFieldXml = `<field excelHeader="${excelHeader}" modelField="${valueModelField}" type="${valueDataType}"`;
+                if (valueDefaultValue) {
+                    valueFieldXml += ` defaultValue="${valueDefaultValue}"`;
+                }
+                valueFieldXml += ` />`;
+                fieldMappings.push(valueFieldXml);
+            });
+
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<importConfig>
+    <excelFiles>
+        <excelFile>
+            <modelClass>${modelClass}</modelClass>
+            <serviceClass>${serviceClass}</serviceClass>
+            <sheets>
+                <sheet name="${sheetName}">
+                    <headerRowIndex>${headerRowIndex}</headerRowIndex>
+                    <dataStartRowIndex>${dataStartRowIndex}</dataStartRowIndex>
+                    <fieldMappings>
+                        ${fieldMappings.map(mapping => `                        ${mapping}`).join('\n')}
+                    </fieldMappings>
+                </sheet>
+            </sheets>
+        </excelFile>
+    </excelFiles>
+</importConfig>`;
+
+            document.getElementById('configXml').value = xml;
+        }
+
+        // 处理导入
+        async function handleImport() {
+            const excelFile = document.getElementById('excelFile').files[0];
+            let configXml = document.getElementById('configXml').value.trim();
+
+            if (!excelFile) {
+                alert('请选择Excel文件');
+                return;
+            }
+
+            const importBtn = document.getElementById('importBtn');
+            const originalText = importBtn.innerHTML;
+            importBtn.disabled = true;
+            importBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> 识别并导入中...';
+
+            try {
+                const isSpecialTable = await isTwoRowSoilTable(excelFile);
+
+                if (isSpecialTable) {
+                    await importTwoRowSoilTable(excelFile);
+                } else {
+                    if (!configXml) {
+                        throw new Error('请提供XML配置');
+                    }
+
+                    const formData = new FormData();
+                    formData.append('excelFile', excelFile);
+                    formData.append('configXml', configXml);
+
+                    const response = await fetch('http://localhost:8081/api/import/excel', {
+                        method: 'POST',
+                        body: formData,
+                        headers: getAuthHeaders()
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP错误！状态码: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+
+                    if (result.success) {
+                        alert('导入成功：' + result.message);
+                    } else {
+                        alert('导入失败：' + result.message);
+                    }
+                }
+            } catch (error) {
+                console.error(error);
+                alert('导入失败：' + error.message);
+            } finally {
+                importBtn.disabled = false;
+                importBtn.innerHTML = originalText;
+            }
+        }
+
+        // 判断是否为“第一行指标、第二行采样时期”的土壤数据表
+        async function isTwoRowSoilTable(excelFile) {
+            if (typeof XLSX === 'undefined') {
+                throw new Error('Excel解析库加载失败，请检查网络或 xlsx.full.min.js 是否正常引入');
+            }
+
+            const buffer = await excelFile.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+            if (!rows || rows.length < 3) return false;
+
+            const firstRow = rows[0].map(v => String(v || '').trim());
+            const secondRow = rows[1].map(v => String(v || '').trim());
+
+            const hasBaseColumns =
+                firstRow[0] === '编号' &&
+                firstRow[1] === '烟田类型' &&
+                firstRow[2] === '县区';
+
+            const hasTimeHeader = secondRow.some(v =>
+                v === '种烟前' ||
+                v === '种烟后' ||
+                v === '种稻后' ||
+                v === '收稻后'
+            );
+
+            return hasBaseColumns && hasTimeHeader;
+        }
+
+        // 导入两行表头土壤数据表，适合以后同格式表格复用
+        async function importTwoRowSoilTable(excelFile) {
+            const buffer = await excelFile.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: 'array' });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+            const attrMap = {
+                "pH值": "PH",
+                "CEC (cmol/kg)": "CEC",
+                "有机质（g/kg）": "Organic_Matter",
+                "全氮（g/kg）": "Total_Nitrogen",
+                "碱解氮（mg/kg）": "Alkali_Hydrolyzable_Nitrogen",
+                "硝态氮（mg/kg）": "Nitrate_Nitrogen",
+                "有效磷-碳酸氢钠提取法（mg/kg）": "Available_Phosphorus_NaHCO3",
+                "有效磷-氟化铵盐酸（mg/kg）": "Available_Phosphorus_NH4F_HCl",
+                "速效钾（mg/kg）": "Rapidly_Available_Potassium",
+                "交换性钙(mg/kg)": "Exchangeable_Calcium",
+                "交换性镁(mg/kg)": "Exchangeable_Magnesium",
+                "有效铁(mg/kg)": "Available_Iron",
+                "有效锰(mg/kg)": "Available_Manganese",
+                "有效铜(mg/kg)": "Available_Copper",
+                "有效锌(mg/kg)": "Available_Zinc",
+                "有效硫(mg/kg)": "Available_Sulfur",
+                "水溶性氯(mg/kg)": "Water_Soluble_Chlorine",
+                "有效硼(mg/kg)": "Available_Boron"
+            };
+
+            const timeMap = {
+                "种烟前": "Before_tobacco_field_ridging",
+                "种烟后": "After_tobacco_leaf_harvesting",
+                "种稻后": "After_rice_harvest",
+                "收稻后": "After_rice_harvest"
+            };
+            const samplingDate = prompt(
+    "请输入本次采样日期（格式：2026-05-20 14:50）",
+    new Date().toISOString().slice(0,16).replace("T"," ")
+    );
+
+    if (!samplingDate) {
+    alert("已取消导入");
+    return;
+}
+
+            const result = [];
+            const unknownAttrs = new Set();
+            const unknownTimes = new Set();
+
+            for (let r = 2; r < rows.length; r++) {
+                const row = rows[r];
+                const rawPointID = row[0];
+
+                if (rawPointID === undefined || rawPointID === null || String(rawPointID).trim() === '') {
+                    continue;
+                }
+
+                const monitoringPointID = Number(rawPointID);
+                if (Number.isNaN(monitoringPointID)) {
+                    continue;
+                }
+
+                let currentAttr = '';
+
+                for (let c = 3; c < rows[0].length; c++) {
+                    const topHeader = String(rows[0][c] || '').trim();
+                    const timeName = String(rows[1][c] || '').trim();
+
+                    if (topHeader) {
+                        currentAttr = topHeader;
+                    }
+
+                    const rawValue = row[c];
+
+                    if (!currentAttr || !timeName || rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+                        continue;
+                    }
+
+                    const soilAttribute = attrMap[currentAttr];
+                    const soilSamplingTime = timeMap[timeName];
+
+                    if (!soilAttribute) {
+                        unknownAttrs.add(currentAttr);
+                        continue;
+                    }
+
+                    if (!soilSamplingTime) {
+                        unknownTimes.add(timeName);
+                        continue;
+                    }
+
+                    const numValue = Number(rawValue);
+                    if (Number.isNaN(numValue)) {
+                        continue;
+                    }
+
+                    result.push({
+                        monitoringPointID: monitoringPointID,
+                        soilAttribute: soilAttribute,
+                        value: Number(numValue.toFixed(2)),
+                        samplingDate: samplingDate,
+                        deleted: false,
+                        soilSamplingTime: soilSamplingTime
+                    });
+                }
+            }
+
+            if (unknownAttrs.size > 0 || unknownTimes.size > 0) {
+                console.warn('未识别的土壤属性：', Array.from(unknownAttrs));
+                console.warn('未识别的采样时间：', Array.from(unknownTimes));
+            }
+
+            if (result.length === 0) {
+                throw new Error('没有解析到可导入的数据，请检查Excel表头是否符合两行表头格式');
+            }
+
+            if (!confirm(`系统识别为两行表头土壤数据表，已解析 ${result.length} 条数据，是否开始导入？`)) {
+                return;
+            }
+
+            const response = await fetch('http://localhost:8081/api/soilData/batchInsert', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': sessionStorage.getItem('token') ? `Bearer ${sessionStorage.getItem('token')}` : ''
+                },
+                body: JSON.stringify(result)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP错误！状态码: ${response.status}`);
+            }
+
+            const data = await response.json();
+            alert(data.message || `导入完成，共提交 ${result.length} 条数据`);
+        }
+
+        function getAuthHeaders() {
+            const token = sessionStorage.getItem('token');
+            return {
+                'Authorization': token ? `Bearer ${token}` : ''
+            };
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>土壤监测数据 - 自定义公式计算</title>
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style type="text/tailwindcss">
+        @theme {
+            --color-primary: #3b82f6;
+            --color-secondary: #64748b;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --font-inter: 'Inter', sans-serif;
+        }
+        
+        @utility smooth-transition {
+            transition: all 0.3s ease-in-out;
+        }
+        
+        @utility card-shadow {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        
+        .formula-builder {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .formula-token {
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            background-color: #f3f4f6;
+            margin: 0.1rem;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .formula-token:hover {
+            background-color: #e5e7eb;
+        }
+        
+        .formula-input {
+            flex-grow: 1;
+            min-width: 200px;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.25rem;
+        }
+        
+        .formula-preview {
+            margin-top: 0.5rem;
+            padding: 0.5rem;
+            background-color: #f9fafb;
+            border-radius: 0.25rem;
+            font-family: monospace;
+        }
+        
+        .formula-error {
+            color: #ef4444;
+            font-weight: bold;
+        }
+        
+        .attribute-tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: help;
+        }
+        
+        .attribute-tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .attribute-tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body class="font-inter bg-gray-50 min-h-screen p-4">
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6 text-center">土壤监测数据 - 自定义公式计算</h1>
+        <button id="logoutBtn"
+            class="bg-danger hover:bg-danger/90 text-white font-medium px-6 py-3 rounded-lg smooth-transition flex items-center shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+            <i class="fas fa-sign-out-alt mr-2"></i>
+            <span>退出登录</span>
+        </button>
+        <!-- 自定义公式计算区域 -->
+        <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">自定义公式计算</h2>
+
+            <div class="formula-builder">
+                <select id="formulaAttribute" class="formula-input" title="选择属性" aria-label="选择属性">
+  <option value="">选择属性</option>
+</select>
+
+                <div class="formula-token" data-token="+">+</div>
+                <div class="formula-token" data-token="-">-</div>
+                <div class="formula-token" data-token="*">×</div>
+                <div class="formula-token" data-token="/">÷</div>
+                <div class="formula-token" data-token="(">(</div>
+                <div class="formula-token" data-token=")">)</div>
+                <div class="formula-token" data-token=".">.</div>
+                <div class="formula-token" data-token="0">0</div>
+                <div class="formula-token" data-token="1">1</div>
+                <div class="formula-token" data-token="2">2</div>
+                <div class="formula-token" data-token="3">3</div>
+                <div class="formula-token" data-token="4">4</div>
+                <div class="formula-token" data-token="5">5</div>
+                <div class="formula-token" data-token="6">6</div>
+                <div class="formula-token" data-token="7">7</div>
+                <div class="formula-token" data-token="8">8</div>
+                <div class="formula-token" data-token="9">9</div>
+
+                <button id="clearFormulaBtn"
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-3 py-2 rounded-lg smooth-transition">
+                    清空
+                </button>
+            </div>
+
+            <div class="formula-builder">
+                <input type="text" id="formulaInput" placeholder="构建您的计算公式" class="formula-input" />
+            </div>
+
+            <div class="formula-preview">
+                <span id="formulaPreview">公式预览: </span>
+                <span id="formulaError" class="formula-error hidden"></span>
+            </div>
+
+            <!-- 采样时间描述筛选 -->
+<div class="mt-4">
+    <label for="timeFilterSelect" class="block text-sm font-medium text-gray-700 mb-1">
+        采样时间描述
+    </label>
+    <select id="timeFilterSelect"
+        class="w-full sm:w-80 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+        <option value="">全部</option>
+    </select>
+</div>
+
+            <!-- 属性对照表 -->
+            <div class="mt-4 p-3 bg-gray-50 rounded-lg">
+                <h4 class="text-sm font-medium text-gray-700 mb-2">属性代码对照表</h4>
+                <div id="attributeTable"
+                    class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 text-xs text-gray-600">
+                    <!-- 属性对照列表将通过JavaScript动态生成 -->
+                </div>
+            </div>
+
+            <!-- 计算按钮 -->
+            <div class="mt-4">
+                <button id="calculateFormulaBtn"
+                    class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg smooth-transition flex items-center">
+                    <i class="fas fa-calculator mr-2"></i> 计算
+                </button>
+            </div>
+
+            <!-- 计算结果 -->
+            <div id="formulaResults" class="mt-6 hidden">
+                <h3 class="text-lg font-medium text-gray-800 mb-3">计算结果: <span id="resultFormulaName"></span></h3>
+
+                <div class="table-container">
+                    <div class="table-wrapper">
+                        <table class="min-w-[800px] divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        监测点ID
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        采样日期
+                                    </th>
+                                    <th id="resultColumnsHeader" scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        使用的属性
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        计算结果
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="formulaResultTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- 计算结果将通过JavaScript动态添加 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="exportFormulaResultBtn"
+                        class="bg-secondary hover:bg-secondary/90 text-white px-4 py-2 rounded-lg smooth-transition flex items-center">
+                        <i class="fas fa-download mr-2"></i> 导出结果
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay"
+        class="loading-overlay hidden fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+        <div class="bg-white p-6 rounded-lg card-shadow flex items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mr-4"></div>
+            <div>
+                <p class="text-lg font-medium text-gray-800">加载数据中...</p>
+                <p class="text-sm text-gray-500" id="loadingProgressText">请稍候，正在获取土壤数据</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 定义SoilAttribute枚举的中英文映射
+        const soilAttributeMap = {
+    "PH": "土壤酸碱度（pH值）",
+    "CEC": "阳离子交换量",
+    "Alkali_Hydrolyzable_Nitrogen": "碱解氮",
+    "Nitrate_Nitrogen": "硝态氮",
+    "Available_Phosphorus": "有效磷",
+    "Available_Potassium": "有效钾",
+    "Slowly_Available_Potassium": "缓效钾",
+    "Organic_Matter": "有机质",
+    "Exchangeable_Calcium": "交换性钙",
+    "Exchangeable_Magnesium": "交换性镁",
+    "Available_Sulfur": "有效硫",
+    "Water_Soluble_Chlorine": "水溶性氯",
+    "Available_Copper": "有效铜",
+    "Available_Iron": "有效铁",
+    "Available_Manganese": "有效锰",
+    "Available_Boron": "有效硼",
+    "Available_Zinc": "有效锌",
+    "Available_Molybdenum": "有效钼",
+    "Available_Silicon": "有效硅",
+    "Total_Nitrogen": "全氮",
+    "Total_Phosphorus": "全磷",
+    "Total_Potassium": "全钾",
+    "Cultivated_Layer_Thickness": "耕层厚度",
+    "Bulk_Density": "土壤容重",
+    "Soil_Compaction": "土壤紧实度",
+    "Aggregate_Structure": "水稳性大团聚体（>0.25mm）",
+    "Microbial_Biomass_Carbon": "土壤微生物生物量碳",
+    "Soil_Salinity": "土壤盐渍化程度（含盐量）",
+    "Mulch_Residue": "农膜残留量",
+    "Rapidly_Available_Potassium": "速效钾",
+    "Available_Phosphorus_NH4F_HCl": "有效磷-氟化铵盐酸",
+    "Available_Phosphorus_NaHCO3": "有效磷-碳酸氢钠提取法"
+};
+const soilSamplingTimeLabelMap = {
+  "before tobacco planting": "种烟前",
+  "Before_tobacco_field_ridging": "种烟前",
+  "after tobacco planting": "种烟后",
+  "After_tobacco_leaf_harvesting": "种烟后",
+  "after harvesting rice": "种稻后",
+  "After_rice_harvest": "种稻后"
+};
+
+        // API基础URL
+         const BASE_URL = "http://localhost:8081/api";
+
+         function getSoilSamplingTimeLabel(code) {
+  if (!code) return "全部";
+  return soilSamplingTimeLabelMap[code] || code; // 兜底：没配置就显示原值
+}
+          function getAuthHeaders() {
+    const token = sessionStorage.getItem('token');
+    return token
+      ? { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+      : { 'Content-Type': 'application/json' };
+  }
+
+         function joinUrl(base, path) {
+    const b = (base || '').replace(/\/+$/,'');
+    const p = (path || '').replace(/^\/+/,'');
+    return `${b}/${p}`;
+  }
+ /* 与后端 yml 对齐：/api/calc/execute */
+  const CALC_URL = joinUrl(BASE_URL, '/calc/execute');
+
+  /* 导出缓存 */
+  let LAST_CALC = { usedAttributes: [], rows: [] };
+        // 存储土壤数据
+        let soilDataList = [];
+
+        function logout() {
+            sessionStorage.removeItem('token'); // 清除sessionStorage中的token
+            window.location.href = "login.html"; // 跳转到登录页（请替换为实际路径）
+        }
+
+        // 页面加载时绑定退出按钮事件
+        window.addEventListener('DOMContentLoaded', function () {
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', logout);
+            }
+        });
+
+        // 采样时间下拉选项
+let timeOptions = [];
+
+// 仅用于生成“采样时间描述”下拉选项
+async function loadSoilDataForTimeOptions() {
+    try {
+        const response = await fetch(`${BASE_URL}/soilData/allActive`, {
+            method: 'GET',
+            headers: getAuthHeaders()
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP错误! 状态码: ${response.status}`);
+        }
+
+        const responseData = await response.json();
+        const list = responseData?.data?.soilDataList;
+
+        if (!Array.isArray(list)) {
+            console.warn('未找到 soilDataList，采样时间下拉将为空');
+            soilDataList = [];
+            timeOptions = [];
+            return true;
+        }
+
+        soilDataList = list;
+
+        timeOptions = [...new Set(
+            soilDataList
+                .map(item => item.soilSamplingTime)
+                .filter(v => v !== null && v !== undefined && v !== '')
+        )].sort();
+
+        return true;
+    } catch (error) {
+        console.error('加载土壤数据(时间选项)失败:', error);
+        timeOptions = [];
+        return false;
+    }
+}
+
+function renderTimeFilterOptions() {
+    const sel = document.getElementById('timeFilterSelect');
+    if (!sel) return;
+
+    sel.innerHTML = '<option value="">全部</option>';
+    timeOptions.forEach(t => {
+        const opt = document.createElement('option');
+       opt.value = t; // 真实筛选值仍用英文 code
+opt.textContent = getSoilSamplingTimeLabel(t); // 显示中文
+        sel.appendChild(opt);
+    });
+}
+
+        // 渲染土壤属性选择框
+        function renderAttributeSelect(selectElement) {
+            selectElement.innerHTML = '<option value="">请选择属性</option>';
+
+            Object.entries(soilAttributeMap).forEach(([code, name]) => {
+                const option = document.createElement('option');
+                option.value = code;
+                option.textContent = name;
+                selectElement.appendChild(option);
+            });
+        }
+
+        // 渲染属性对照表
+        function renderAttributeTable() {
+    const tableElement = document.getElementById('attributeTable');
+    tableElement.innerHTML = '';
+
+    Object.entries(soilAttributeMap).forEach(([code, name]) => {
+        const item = document.createElement('div');
+        item.className = 'flex items-center';
+        item.innerHTML = `
+            <span class="attribute-tooltip">
+                ${name}
+                <span class="tooltiptext">代码: ${code}</span>
+            </span>
+        `;
+        tableElement.appendChild(item);
+    });
+}
+
+    
+
+        // 显示加载覆盖层
+        function showLoadingOverlay(message = '加载中...') {
+            document.getElementById('loadingProgressText').textContent = message;
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+
+        // 隐藏加载覆盖层
+        function hideLoadingOverlay() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+
+        // 设置自定义计算的事件监听器
+        function setupEventListeners() {
+            // 公式构建器 - 属性选择
+            document.getElementById('formulaAttribute').addEventListener('change', () => {
+                const selected = document.getElementById('formulaAttribute').value;
+                if (selected) {
+                    const formulaInput = document.getElementById('formulaInput');
+                    formulaInput.value += selected;
+                    formulaInput.focus();
+
+                    // 触发公式预览更新
+                    updateFormulaPreview(formulaInput.value);
+
+                    document.getElementById('formulaAttribute').value = '';
+                }
+            });
+
+            // 公式构建器 - 符号按钮
+            document.querySelectorAll('.formula-token').forEach(token => {
+                token.addEventListener('click', () => {
+                    const formulaInput = document.getElementById('formulaInput');
+                    formulaInput.value += token.dataset.token;
+                    formulaInput.focus();
+
+                    // 触发公式预览更新
+                    updateFormulaPreview(formulaInput.value);
+                });
+            });
+
+            // 清空公式按钮
+            document.getElementById('clearFormulaBtn').addEventListener('click', () => {
+                document.getElementById('formulaInput').value = '';
+                updateFormulaPreview('');
+                document.getElementById('formulaError').classList.add('hidden');
+            });
+
+            // 公式输入实时预览
+            document.getElementById('formulaInput').addEventListener('input', () => {
+                const formula = document.getElementById('formulaInput').value;
+                updateFormulaPreview(formula);
+            });
+
+            // 公式计算按钮
+            document.getElementById('calculateFormulaBtn').addEventListener('click', async () => {
+  const formula = document.getElementById('formulaInput').value;
+  const formulaError = document.getElementById('formulaError');
+  const resultsContainer = document.getElementById('formulaResults');
+  const resultsTable = document.getElementById('formulaResultTableBody');
+  const resultFormulaName = document.getElementById('resultFormulaName');
+  const resultColumnsHeader = document.getElementById('resultColumnsHeader');
+
+  formulaError.classList.add('hidden');
+  if (!formula || !formula.trim()) {
+    formulaError.textContent = '请输入计算公式';
+    formulaError.classList.remove('hidden');
+    resultsContainer.classList.add('hidden');
+    return;
+  }
+
+  const payload = buildCalcPayload();
+  if (!payload) return;
+
+  try {
+    if (typeof showLoadingOverlay === 'function') showLoadingOverlay('正在后端计算...');
+    const resp = await fetch(CALC_URL, {
+      method: 'POST',
+      headers: (typeof getAuthHeaders === 'function')
+        ? getAuthHeaders()
+        : { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (typeof hideLoadingOverlay === 'function') hideLoadingOverlay();
+
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const { success, message, data, usedAttributes } = await resp.json();
+    if (!success) throw new Error(message || '计算失败');
+
+   const rows = Array.isArray(data) ? data : [];
+
+const used = (Array.isArray(usedAttributes) && usedAttributes.length)
+  ? usedAttributes
+  : (rows.length && rows[0].usedValues ? Object.keys(rows[0].usedValues) : []);
+
+    // 缓存供导出
+    LAST_CALC.usedAttributes = used;
+    LAST_CALC.rows = rows;
+
+    // 显示区域
+    resultsContainer.classList.remove('hidden');
+
+    // 公式中文预览（仅展示）
+    let formulaName = formula;
+    if (typeof soilAttributeMap === 'object' && soilAttributeMap) {
+      Object.entries(soilAttributeMap).forEach(([code, name]) => {
+        const re = new RegExp(`\\b${code}\\b`, 'g');
+        formulaName = formulaName.replace(re, `[${name}]`);
+      });
+    }
+    resultFormulaName.textContent = formulaName;
+
+    // 表头：完全由后端确定的 usedAttributes
+    resultColumnsHeader.textContent = used.length
+      ? used.map(a => (soilAttributeMap && soilAttributeMap[a]) || a).join('、')
+      : '使用的属性';
+
+    // 渲染表格
+    resultsTable.innerHTML = '';
+    const fmt2 = v => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n.toFixed(2) : '-';
+    };
+
+    rows.forEach(item => {
+      const tr = document.createElement('tr');
+
+      const tdPoint = document.createElement('td');
+      tdPoint.className = 'px-6 py-4 whitespace-nowrap';
+      tdPoint.textContent = item.monitoringPointID ?? item.monitoringPointId ?? item.pointId ?? '';
+      tr.appendChild(tdPoint);
+
+      const tdDate = document.createElement('td');
+      tdDate.className = 'px-6 py-4 whitespace-nowrap';
+      const rawDate = item.samplingDate ?? item.sampleDate ?? '';
+let displayDate = rawDate;
+try {
+  const d = new Date(rawDate);
+  if (!isNaN(d.getTime())) displayDate = d.toLocaleString();
+} catch {}
+tdDate.textContent = displayDate;
+      tr.appendChild(tdDate);
+
+      const tdValues = document.createElement('td');
+      tdValues.className = 'px-6 py-4 whitespace-nowrap';
+      const list = document.createElement('div'); list.className = 'space-y-1';
+      used.forEach(a => {
+        const div = document.createElement('div');
+        div.className = 'flex justify-between';
+        const label = (soilAttributeMap && soilAttributeMap[a]) || a;
+        const val = item.usedValues ? fmt2(item.usedValues[a]) : '-';
+        div.innerHTML = `<span class="text-gray-600">${label}:</span><span class="font-medium">${val}</span>`;
+        list.appendChild(div);
+      });
+      tdValues.appendChild(list);
+      tr.appendChild(tdValues);
+
+      const tdResult = document.createElement('td');
+      tdResult.className = 'px-6 py-4 whitespace-nowrap font-medium';
+      tdResult.textContent = fmt2(item.result);
+      tr.appendChild(tdResult);
+
+      resultsTable.appendChild(tr);
+    });
+
+    resultsContainer.scrollIntoView({ behavior: 'smooth' });
+  } catch (e) {
+    if (typeof hideLoadingOverlay === 'function') hideLoadingOverlay();
+    formulaError.textContent = `后端计算失败：${e.message}`;
+    formulaError.classList.remove('hidden');
+    resultsContainer.classList.add('hidden');
+  }
+});
+
+ function buildCalcPayload() {
+    const formula = (document.getElementById('formulaInput').value || '').trim();
+    const soilSamplingTime = (document.getElementById('timeFilterSelect')?.value || '').trim() || null;
+    // 1) 解析本次公式中用到的属性（与后端枚举代码一致）
+    const attrs = [];
+    if (typeof soilAttributeMap === 'object' && soilAttributeMap) {
+      const codes = Object.keys(soilAttributeMap); // 如 PH / Organic_Matter / Exchangeable_Calcium ...
+      const re = new RegExp(`\\b(${codes.join('|')})\\b`, 'g'); // 按单词边界匹配，避免误伤
+      const matched = formula.match(re);
+      if (matched && matched.length) {
+        // 去重保持顺序
+        const seen = new Set();
+        matched.forEach(c => { if (!seen.has(c)) { seen.add(c); attrs.push(c); } });
+      }
+    }
+
+    // 2) 这里预留筛选条件（你以后做联动筛选时把值填进来；目前为空就传 null）
+    const tobaccoFieldType  = null;
+    const countyDistrict    = null;
+    const town              = null;
+    const village           = null;
+    const samplingDateFrom  = null; // 例如 '2024-01-01'
+    const samplingDateTo    = null; // 例如 '2024-12-31'
+
+    // 3) 返回与后端约定的一致的负载
+    return {
+      formula,
+      attributes: attrs,           // ★ 关键：把解析出的属性传给后端
+      tobaccoFieldType,
+      countyDistrict,
+      town,
+      village,
+      samplingDateFrom,
+      samplingDateTo,
+      soilSamplingTime 
+    };
+  }
+
+            (function () {
+  const btn = document.getElementById('exportFormulaResultBtn');
+  if (!btn) {
+    console.warn('[导出] 按钮 #exportFormulaResultBtn 未找到，请检查页面 ID');
+    return;
+  }
+
+  // 属性中文名映射（若没定义也不报错）
+  function getAttrMap() {
+    return (typeof soilAttributeMap !== 'undefined' && soilAttributeMap && typeof soilAttributeMap === 'object')
+      ? soilAttributeMap
+      : {};
+  }
+
+  function fmt2(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n.toFixed(2) : '';
+  }
+
+  btn.addEventListener('click', () => {
+    // 确认有可导出的数据
+    if (typeof LAST_CALC === 'undefined' || !LAST_CALC || !Array.isArray(LAST_CALC.rows) || LAST_CALC.rows.length === 0) {
+      alert('没有可导出的计算结果');
+      return;
+    }
+
+    const map = getAttrMap();
+    const used = Array.isArray(LAST_CALC.usedAttributes) ? LAST_CALC.usedAttributes : [];
+
+    // 表头：监测点ID / 采样日期 / 各属性(中文名优先) / 计算结果
+    const header = ['监测点ID', '采样日期']
+      .concat(used.map(a => map[a] || a))
+      .concat(['计算结果']);
+
+    const csv = [header];
+
+    LAST_CALC.rows.forEach(item => {
+      const row = [];
+      row.push(item && 'pointId' in item ? item.pointId : '');
+      row.push(item && 'sampleDate' in item ? item.sampleDate : '');
+      used.forEach(a => {
+        const v = item && item.usedValues ? item.usedValues[a] : null;
+        row.push(fmt2(v));
+      });
+      row.push(fmt2(item && 'result' in item ? item.result : ''));
+      csv.push(row);
+    });
+
+    // 生成 CSV（含 BOM 避免中文乱码）
+    const csvContent = csv.map(r => r.map(cell => {
+      const s = (cell == null) ? '' : String(cell);
+      return `"${s.replace(/"/g, '""')}"`;
+    }).join(',')).join('\n');
+    const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+
+    // 触发下载
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `土壤监测_自定义计算_${new Date().toISOString().slice(0,10)}.csv`;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  });
+})();
+        }
+
+        // 更新公式预览
+        function updateFormulaPreview(formula) {
+            const previewElement = document.getElementById('formulaPreview');
+            const errorElement = document.getElementById('formulaError');
+
+            errorElement.classList.add('hidden');
+
+            if (!formula) {
+                previewElement.textContent = '公式预览: ';
+                return;
+            }
+
+            const hasAttributes = Object.keys(soilAttributeMap).some(attr => formula.includes(attr));
+
+            if (!hasAttributes) {
+                previewElement.textContent = '公式预览: 公式中未包含任何土壤属性';
+                return;
+            }
+
+            let previewText = '公式预览: ' + formula;
+            Object.entries(soilAttributeMap).forEach(([code, name]) => {
+                const regex = new RegExp(`\\b${code}\\b`, 'g');
+                previewText = previewText.replace(regex, `[${name}]`);
+            });
+
+            previewElement.textContent = previewText;
+        }
+
+        // 初始化页面
+       async function initPage() {
+    showLoadingOverlay('正在准备界面...');
+    try {
+        renderAttributeSelect(document.getElementById('formulaAttribute'));
+        renderAttributeTable();
+
+        // 生成采样时间下拉
+        await loadSoilDataForTimeOptions();
+        renderTimeFilterOptions();
+
+        setupEventListeners();
+    } catch (error) {
+        console.error('初始化失败:', error);
+        alert(`初始化失败: ${error.message}`);
+    } finally {
+        hideLoadingOverlay();
+    }
+}
+
+        document.addEventListener('DOMContentLoaded', initPage);
+
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>土壤监测数据表格 - 数据分析</title>
+    <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> <!-- 新增Chart.js -->
+    <style type="text/tailwindcss">
+        @theme {
+            --color-primary: #3b82f6;
+            --color-secondary: #64748b;
+            --color-success: #10b981;
+            --color-danger: #ef4444;
+            --font-inter: 'Inter', sans-serif;
+        }
+        
+        @utility smooth-transition {
+            transition: all 0.3s ease-in-out;
+        }
+        
+        @utility card-shadow {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+        }
+        
+        .table-container {
+            overflow-x: auto;
+            position: relative;
+            width: 100%;
+            max-width: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            margin-bottom: 2rem;
+        }
+        
+        .table-wrapper {
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .table-fixed {
+            table-layout: fixed;
+        }
+        
+        .table-header {
+            display: block;
+            width: 100%;
+            overflow-x: hidden;
+        }
+        
+        .table-body-container {
+            max-height: 400px;
+            overflow-y: auto;
+            width: 100%;
+        }
+        
+        .classification-badge {
+            display: inline-block;
+            padding: 0.1rem 0.3rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-left: 0.3rem;
+        }
+        
+        .low { background-color: #fee2e2; color: #991b1b; }
+        .low_medium { background-color: #fef3c7; color: #92400e; }
+        .medium { background-color: #e0f2fe; color: #0369a1; }
+        .medium_high { background-color: #dcfce7; color: #166534; }
+        .high { background-color: #dcfce7; color: #166534; }
+        
+        .stats-card {
+            background-color: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--color-primary);
+        }
+        
+        .stat-point-id {
+            font-size: 0.875rem;
+            color: var(--color-secondary);
+            margin-top: 0.25rem;
+        }
+    </style>
+</head>
+
+<body class="font-inter bg-gray-50 min-h-screen p-4">
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-2xl font-bold text-gray-800 mb-6 text-center">土壤监测数据- 数据分析</h1>
+        <button id="logoutBtn"
+            class="bg-danger hover:bg-danger/90 text-white font-medium px-6 py-3 rounded-lg smooth-transition flex items-center shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+            <i class="fas fa-sign-out-alt mr-2"></i>
+            <span>退出登录</span>
+        </button>
+        <div class="flex justify-end mb-6">
+            <a href="calculate.html"
+                class="bg-primary hover:bg-primary/90 text-white font-medium px-6 py-3 rounded-lg smooth-transition flex items-center shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                <i class="fas fa-calculator mr-2"></i>
+                <span>自定义计算</span>
+                <i class="fas fa-arrow-right ml-2"></i>
+            </a>
+        </div>
+        <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+            <div class="flex justify-between items-center mb-4">
+              <div class="flex flex-wrap items-center space-x-4">
+                <button id="refreshBtn"
+                  class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg smooth-transition flex items-center">
+                  <i class="fas fa-refresh mr-2"></i> 刷新数据
+                </button>
+
+        <!-- ✅ 表格用的采样时间筛选 -->
+        <div class="flex items-center space-x-2">
+            <span class="text-sm text-gray-700">采样时间</span>
+            <select id="timeFilterTable"
+                    class="px-2 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-primary focus:border-primary">
+                <option value="">全部时间</option>
+                <!-- 选项将在 JS 中通过 renderTimeFilterOptions 动态填充 -->
+            </select>
+            <button id="applyTimeFilterTable"
+                    class="bg-secondary hover:bg-secondary/90 text-white px-3 py-1 rounded-md text-sm smooth-transition">
+                按时间筛选
+            </button>
+            <button id="clearTimeFilterTable"
+                    class="border border-gray-300 hover:bg-gray-100 text-gray-700 px-3 py-1 rounded-md text-sm smooth-transition">
+                清除
+            </button>
+        </div>
+    </div>
+    <div class="text-sm text-gray-500">
+        <span id="lastUpdate">上次更新: 未更新</span>
+    </div>
+</div>
+
+            <div class="table-container">
+                <div class="table-wrapper">
+                    <table class="min-w-[2800px] divide-y divide-gray-200 table-fixed">
+                        <div class="table-header">
+                            <thead class="bg-gray-50 sticky top-0">
+                                <tr>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        监测点ID
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        采样日期
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        采样时间描述
+                                    </th>
+                                    <!-- 监测点信息列 -->
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        海拔(m)
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        烟田类型
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        县区
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        镇
+                                    </th>
+                                    <th scope="col"
+                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                        村
+                                    </th>
+                                    <!-- 动态生成所有土壤属性列 -->
+                                </tr>
+                            </thead>
+                        </div>
+                        <div class="table-body-container">
+                            <tbody id="soilDataTableBody" class="bg-white divide-y divide-gray-200">
+                                <!-- 数据将通过JavaScript动态添加 -->
+                            </tbody>
+                        </div>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ✅ 分页控制条 -->
+<div class="flex flex-col md:flex-row md:justify-between md:items-center mt-4 text-sm text-gray-600 space-y-2 md:space-y-0">
+    <div class="flex items-center space-x-2">
+        <span>每页显示</span>
+        <select id="pageSizeSelect"
+                class="px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-primary focus:border-primary">
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+        </select>
+        <span>行，共 <span id="totalRecords">0</span> 行</span>
+    </div>
+    <div class="flex items-center space-x-2">
+        <button id="prevPageBtn"
+                class="px-3 py-1 border border-gray-300 rounded-md hover:bg-gray-100 smooth-transition disabled:opacity-40 disabled:cursor-not-allowed">
+            上一页
+        </button>
+        <span id="pageInfo">第 1 / 1 页</span>
+        <button id="nextPageBtn"
+                class="px-3 py-1 border border-gray-300 rounded-md hover:bg-gray-100 smooth-transition disabled:opacity-40 disabled:cursor-not-allowed">
+            下一页
+        </button>
+    </div>
+</div>
+
+        <!-- 数据分析筛选区 -->
+        <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">数据统计与分析</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div>
+                    <label for="attributeSelect" class="block text-sm font-medium text-gray-700 mb-1">选择土壤属性</label>
+                    <select id="attributeSelect"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <option value="">请选择属性</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filterType" class="block text-sm font-medium text-gray-700 mb-1">筛选类型</label>
+                    <select id="filterType"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <option value="none">不筛选</option>
+                        <option value="tobaccoFieldType">按烟田类型</option>
+                        <option value="countyDistrict">按县区</option>
+                        <option value="town">按镇</option>
+                        <option value="village">按村</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filterValue" class="block text-sm font-medium text-gray-700 mb-1">筛选值</label>
+                    <select id="filterValue"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <option value="">请先选择筛选类型</option>
+                    </select>
+                </div>
+
+                <div>
+                 <label for="timeFilterStats" class="block text-sm font-medium text-gray-700 mb-1">筛选采样时间</label>
+                  <select id="timeFilterStats"
+                   class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                   <option value="">不筛选时间</option>
+                  </select>
+                </div>
+            </div>
+
+
+
+            <button id="calculateBtn"
+                class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg smooth-transition flex items-center">
+                <i class="fas fa-calculator mr-2"></i> 计算统计值
+            </button>
+
+            <!-- 统计结果展示 -->
+            <div id="statsResults" class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="stats-card">
+                    <div class="text-sm text-gray-500">平均值</div>
+                    <div id="avgValue" class="stat-value">-</div>
+                </div>
+                <div class="stats-card">
+                    <div class="text-sm text-gray-500">最大值</div>
+                    <div id="maxValue" class="stat-value">-</div>
+                    <div id="maxPointId" class="stat-point-id"></div>
+                </div>
+                <div class="stats-card">
+                    <div class="text-sm text-gray-500">最小值</div>
+                    <div id="minValue" class="stat-value">-</div>
+                    <div id="minPointId" class="stat-point-id"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 相关性分析区域 -->
+        <div class="bg-white rounded-xl card-shadow p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">属性相关性分析</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                <div>
+                    <label for="attributeSelect1" class="block text-sm font-medium text-gray-700 mb-1">选择第一个属性</label>
+                    <select id="attributeSelect1"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <option value="">请选择属性</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="attributeSelect2" class="block text-sm font-medium text-gray-700 mb-1">选择第二个属性</label>
+                    <select id="attributeSelect2"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                        <option value="">请选择属性</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="timeFilterCorrelation" class="block text-sm font-medium text-gray-700 mb-1">筛选采样时间</label>
+                    <select id="timeFilterCorrelation"
+                              class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary focus:border-primary">
+                              <option value="">不筛选时间</option>
+                    </select>
+                </div>
+
+                <div class="flex items-end">
+                    <button id="correlationBtn"
+                        class="bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg smooth-transition flex items-center">
+                        <i class="fas fa-chart-line mr-2"></i> 计算相关性
+                    </button>
+                </div>
+            </div>
+
+            <!-- 相关性结果和图表 -->
+            <div id="correlationResults" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <div class="stats-card">
+                        <div class="text-sm text-gray-500">相关系数 (r)</div>
+                        <div id="correlationValue" class="stat-value">-</div>
+                        <div class="text-sm text-gray-500 mt-2" id="correlationInterpretation">无相关数据</div>
+                    </div>
+
+                    <div class="stats-card">
+                        <div class="text-sm text-gray-500">决定系数 (r²)</div>
+                        <div id="determinationValue" class="stat-value">-</div>
+                        <div class="text-sm text-gray-500 mt-2">数据点数量</div>
+                        <div id="dataPointCount" class="stat-value">-</div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <h3 class="text-md font-medium text-gray-800 mb-3">散点图</h3>
+                    <div style="height: 400px;">
+                        <canvas id="correlationChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="bg-white p-6 rounded-lg card-shadow flex items-center">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mr-4"></div>
+            <div>
+                <p class="text-lg font-medium text-gray-800">加载数据中...</p>
+                <p class="text-sm text-gray-500" id="loadingProgressText">请稍候，正在获取土壤和监测点数据</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 定义SoilAttribute枚举的中英文映射
+        const soilAttributeMap = {
+    "PH": "土壤酸碱度（pH值）",
+    "CEC": "阳离子交换量",
+    "Alkali_Hydrolyzable_Nitrogen": "碱解氮",
+    "Nitrate_Nitrogen": "硝态氮",
+    "Available_Phosphorus": "有效磷",
+    "Available_Potassium": "有效钾",
+    "Slowly_Available_Potassium": "缓效钾",
+    "Organic_Matter": "有机质",
+    "Exchangeable_Calcium": "交换性钙",
+    "Exchangeable_Magnesium": "交换性镁",
+    "Available_Sulfur": "有效硫",
+    "Water_Soluble_Chlorine": "水溶性氯",
+    "Available_Copper": "有效铜",
+    "Available_Iron": "有效铁",
+    "Available_Manganese": "有效锰",
+    "Available_Boron": "有效硼",
+    "Available_Zinc": "有效锌",
+    "Available_Molybdenum": "有效钼",
+    "Available_Silicon": "有效硅",
+    "Total_Nitrogen": "全氮",
+    "Total_Phosphorus": "全磷",
+    "Total_Potassium": "全钾",
+    "Cultivated_Layer_Thickness": "耕层厚度",
+    "Bulk_Density": "土壤容重",
+    "Soil_Compaction": "土壤紧实度",
+    "Aggregate_Structure": "水稳性大团聚体（>0.25mm）",
+    "Microbial_Biomass_Carbon": "土壤微生物生物量碳",
+    "Soil_Salinity": "土壤盐渍化程度（含盐量）",
+    "Mulch_Residue": "农膜残留量",
+    "Rapidly_Available_Potassium": "速效钾",
+    "Available_Phosphorus_NH4F_HCl": "有效磷-氟化铵盐酸",
+    "Available_Phosphorus_NaHCO3": "有效磷-碳酸氢钠提取法"
+};
+
+        // 反向映射：中文名称到属性代码
+        const attributeCodeMap = Object.fromEntries(
+            Object.entries(soilAttributeMap).map(([code, name]) => [name, code])
+        );
+
+        // 土壤质量分类映射
+        const classificationMap = {
+            "low": "低",
+            "low_medium": "中低",
+            "medium": "中等",
+            "medium_high": "中高",
+            "high": "高"
+        };
+        const soilSamplingTimeLabelMap = {
+  "before tobacco planting": "种烟前",
+  "Before_tobacco_field_ridging": "种烟前",
+  "after tobacco planting": "种烟后",
+  "After_tobacco_leaf_harvesting": "种烟后",
+  "after harvesting rice": "种稻后",
+  "After_rice_harvest": "种稻后"
+};
+const tobaccoFieldTypeMap = {
+  "Seed_Field": "制种田",
+  "Non_Seed_Field": "非制种田",
+  "Cigar": "雪茄"
+};
+
+function getSoilSamplingTimeLabel(code) {
+  if (!code) return "/";
+  return soilSamplingTimeLabelMap[code] || code;
+}
+function getTobaccoFieldTypeLabel(v) {
+  if (v == null || v === '' || v === '/') return '/';
+  return tobaccoFieldTypeMap[v] || v; // 后端若已是中文，这里也不会影响
+}
+
+        // API基础URL
+        const BASE_URL = 'http://localhost:8081';
+
+        // 存储监测点信息
+        let monitoringPoints = {};
+        // 存储土壤数据
+        let soilDataList = [];
+        // 存储筛选选项
+        let filterOptions = {
+            tobaccoFieldType: [],
+            countyDistrict: [],
+            town: [],
+            village: [],
+        };
+        let timeOptions = [];
+
+        let groupedRows = [];      // 全部（按监测点+时间分组后的）记录
+        let filteredRows = [];     // 按时间筛选后的记录，用于分页显示
+        let currentPage = 1;       // 当前页码
+        let pageSize = 20;         // 每页行数，默认 20
+        let displayAttributes = []; // 表格里实际展示的属性列（仅有数据的）
+
+
+    function renderTimeFilterOptions() {
+  const statsSelect = document.getElementById('timeFilterStats');
+  const corrSelect = document.getElementById('timeFilterCorrelation');
+  const tableSelect = document.getElementById('timeFilterTable');
+
+  const selects = [statsSelect, corrSelect, tableSelect].filter(Boolean);
+
+  selects.forEach(sel => {
+    // 表格用“全部时间”，统计 / 相关性用“不筛选时间”
+    if (sel.id === 'timeFilterTable') {
+      sel.innerHTML = '<option value="">全部时间</option>';
+    } else {
+      sel.innerHTML = '<option value="">不筛选时间</option>';
+    }
+
+    timeOptions.forEach(t => {
+      const option = document.createElement('option');
+      option.value = t;  // 实际值仍用英文枚举
+      option.textContent = getSoilSamplingTimeLabel(t); // 显示中文（种烟前/种烟后）
+      sel.appendChild(option);
+    });
+  });
+}
+
+        // 存储相关性图表实例
+        let correlationChart = null;
+
+        // 获取认证头
+        function getAuthHeaders() {
+            const token = sessionStorage.getItem('token');
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': token ? `Bearer ${token}` : ''
+            };
+        }
+
+        function logout() {
+            sessionStorage.removeItem('token'); // 手动清除
+            window.location.href = "login.html";
+        }
+
+        // 加载监测点信息
+        async function loadMonitoringPoints() {
+            try {
+                const response = await fetch(`${BASE_URL}/api/monitoring-points/allActive`, {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+
+                if (!response.ok) {
+                    throw new Error(`获取监测点信息失败! 状态码: ${response.status}`);
+                }
+
+                const responseData = await response.json();
+
+                if (!responseData.data || !responseData.data.monitoringPoints ||
+                    !Array.isArray(responseData.data.monitoringPoints)) {
+                    throw new Error('监测点数据格式不正确，未找到monitoringPoints数组');
+                }
+
+                const pointsData = responseData.data.monitoringPoints;
+
+                // 提取筛选选项
+                filterOptions.tobaccoFieldType =
+  [...new Set(pointsData.map(p => p.tobaccoFieldType).filter(Boolean))];
+                filterOptions.countyDistrict = [...new Set(pointsData.map(p => p.countyDistrict))];
+                filterOptions.town = [...new Set(pointsData.map(p => p.town))];
+                filterOptions.village = [...new Set(pointsData.map(p => p.village))];
+
+                pointsData.forEach(point => {
+                    monitoringPoints[point.monitoringPointID] = {
+                        elevation: point.elevation || '/',
+                        tobaccoFieldType: point.tobaccoFieldType || '/',
+                        countyDistrict: point.countyDistrict || '/',
+                        town: point.town || '/',
+                        village: point.village || '/'
+                    };
+                });
+
+                return true;
+            } catch (error) {
+                console.error('加载监测点信息失败:', error);
+                alert(`获取监测点信息失败: ${error.message}`);
+                return false;
+            }
+        }
+
+        // 加载土壤数据
+        async function loadSoilData() {
+            try {
+                const response = await fetch(`${BASE_URL}/api/soilData/allActive`, {
+                    method: 'GET',
+                    headers: getAuthHeaders()
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP错误! 状态码: ${response.status}`);
+                }
+
+                const responseData = await response.json();
+
+                if (!responseData.data || !responseData.data.soilDataList ||
+                    !Array.isArray(responseData.data.soilDataList)) {
+                    throw new Error('土壤数据格式不正确，未找到soilDataList数组');
+                }
+
+                soilDataList = responseData.data.soilDataList;
+                return true;
+            } catch (error) {
+                console.error('加载土壤数据失败:', error);
+                alert(`获取土壤数据失败: ${error.message}`);
+                return false;
+            }
+        }
+
+        // 渲染土壤属性选择框
+        function renderAttributeSelect(selectElement) {
+            selectElement.innerHTML = '<option value="">请选择属性</option>';
+
+            Object.values(soilAttributeMap).forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                selectElement.appendChild(option);
+            });
+        }
+
+        // 渲染筛选值选择框
+        function renderFilterValues() {
+            const filterType = document.getElementById('filterType').value;
+            const filterValueSelect = document.getElementById('filterValue');
+            filterValueSelect.innerHTML = '<option value="">请选择筛选值</option>';
+
+            if (filterType === 'none') {
+                return;
+            }
+
+            filterOptions[filterType].forEach(value => {
+  const option = document.createElement('option');
+  option.value = value; // 仍然保持枚举值，保证筛选逻辑不坏
+  option.textContent = (filterType === 'tobaccoFieldType')
+    ? getTobaccoFieldTypeLabel(value)
+    : value;
+  filterValueSelect.appendChild(option);
+});
+        }
+
+        // 统计土壤属性：平均值 / 最大值 / 最小值，全部由后端计算
+        async function calculateStats(attributeName, filterType, filterValue) {
+    if (!attributeName || !soilDataList.length) {
+        return {
+            avg: '-',
+            max: '-',
+            min: '-',
+            maxPointId: '',
+            minPointId: ''
+        };
+    }
+
+    const attributeCode = attributeCodeMap[attributeName];
+    if (!attributeCode) {
+        throw new Error(`未找到属性代码: ${attributeName}`);
+    }
+
+    // 1) 按条件过滤当前明细数据（只用于后面找 max/min 的监测点ID）
+    let filteredData = soilDataList.filter(item => item.soilAttribute === attributeCode);
+
+    let countyDistrict = null;
+    let town = null;
+    let village = null;
+    let tobaccoFieldType = null;
+
+    if (filterType === 'tobaccoFieldType') {
+        tobaccoFieldType = filterValue;
+        filteredData = filteredData.filter(item => item.tobaccoFieldType === filterValue);
+    } else if (filterType === 'countyDistrict') {
+        countyDistrict = filterValue;
+        filteredData = filteredData.filter(item => item.countyDistrict === filterValue);
+    } else if (filterType === 'town') {
+        town = filterValue;
+        filteredData = filteredData.filter(item => item.town === filterValue);
+    } else if (filterType === 'village') {
+        village = filterValue;
+        filteredData = filteredData.filter(item => item.village === filterValue);
+    }
+
+    if (filteredData.length === 0) {
+        return {
+            avg: '-',
+            max: '-',
+            min: '-',
+            maxPointId: '',
+            minPointId: ''
+        };
+    }
+
+    // 2) 调用后端平均值接口 /api/analysis/mean
+    const meanParams = new URLSearchParams({
+        dataset: 'soil',
+        attr: attributeCode
+    });
+    if (countyDistrict) meanParams.append('countyDistrict', countyDistrict);
+    if (town) meanParams.append('town', town);
+    if (village) meanParams.append('village', village);
+    if (tobaccoFieldType) meanParams.append('tobaccoFieldType', tobaccoFieldType);
+
+    const meanRes = await fetch(`${BASE_URL}/api/analysis/mean?` + meanParams.toString(), {
+        headers: getAuthHeaders()
+    });
+    if (!meanRes.ok) {
+        throw new Error(`平均值接口调用失败，状态码: ${meanRes.status}`);
+    }
+    const meanJson = await meanRes.json();
+    const meanDto = meanJson.data || meanJson; // 兼容直接 DTO 或 CommonResponse
+
+    // 3) 调用后端最大/最小值接口 /api/analysis/soil/maxmin
+    const mmParams = new URLSearchParams({ attr: attributeCode });
+    if (countyDistrict) mmParams.append('countyDistrict', countyDistrict);
+    if (town) mmParams.append('town', town);
+    if (village) mmParams.append('village', village);
+    if (tobaccoFieldType) mmParams.append('tobaccoFieldType', tobaccoFieldType);
+
+    const mmRes = await fetch(`${BASE_URL}/api/analysis/soil/maxmin?` + mmParams.toString(), {
+        headers: getAuthHeaders()
+    });
+    if (!mmRes.ok) {
+        throw new Error(`最大最小值接口调用失败，状态码: ${mmRes.status}`);
+    }
+    const mmJson = await mmRes.json();
+    const maxminDto = mmJson.data || mmJson;
+
+    // 4) 用 filteredData 找出对应 max/min 的监测点ID（前端只干这点活）
+    let maxRow = null;
+    let minRow = null;
+
+    filteredData.forEach(row => {
+        const v = Number(row.value);
+        if (maxminDto.max != null && v === maxminDto.max) {
+            maxRow = maxRow || row;
+        }
+        if (maxminDto.min != null && v === maxminDto.min) {
+            minRow = minRow || row;
+        }
+    });
+
+    return {
+        avg: meanDto.mean != null ? meanDto.mean.toFixed(4) : '-',
+        max: maxminDto.max != null ? maxminDto.max.toFixed(4) : '-',
+        min: maxminDto.min != null ? maxminDto.min.toFixed(4) : '-',
+        maxPointId: maxRow ? maxRow.monitoringPointID : '',
+        minPointId: minRow ? minRow.monitoringPointID : ''
+    };
+}
+        // 计算Pearson相关系数
+        function calculatePearsonCorrelation(x, y) {
+            if (x.length !== y.length || x.length < 2) {
+                return { r: 0, r2: 0, validPoints: 0 };
+            }
+
+            const n = x.length;
+            const sumX = x.reduce((acc, val) => acc + val, 0);
+            const sumY = y.reduce((acc, val) => acc + val, 0);
+            const sumXY = x.reduce((acc, val, i) => acc + val * y[i], 0);
+            const sumX2 = x.reduce((acc, val) => acc + val * val, 0);
+            const sumY2 = y.reduce((acc, val) => acc + val * val, 0);
+
+            const numerator = sumXY - (sumX * sumY) / n;
+            const denominatorX = Math.sqrt(sumX2 - (sumX * sumX) / n);
+            const denominatorY = Math.sqrt(sumY2 - (sumY * sumY) / n);
+
+            if (denominatorX === 0 || denominatorY === 0) {
+                return { r: 0, r2: 0, validPoints: 0 };
+            }
+
+            const r = numerator / (denominatorX * denominatorY);
+            const r2 = r * r;
+
+            return {
+                r: parseFloat(r.toFixed(4)),
+                r2: parseFloat(r2.toFixed(4)),
+                validPoints: n
+            };
+        }
+
+        // 解释相关系数
+        function interpretCorrelation(r) {
+            if (r === 0) {
+                return "无相关性";
+            } else if (Math.abs(r) < 0.3) {
+                return "弱相关性";
+            } else if (Math.abs(r) < 0.5) {
+                return "中等相关性";
+            } else if (Math.abs(r) < 0.7) {
+                return "较强相关性";
+            } else if (Math.abs(r) < 0.9) {
+                return "强相关性";
+            } else {
+                return "极强相关性";
+            }
+        }
+
+        // 绘制相关性图表
+        // 绘制相关性图表
+        function drawCorrelationChart(xData, yData, labelX, labelY) {
+            const ctx = document.getElementById('correlationChart').getContext('2d');
+
+            // 销毁现有图表（如果存在）
+            if (correlationChart) {
+                correlationChart.destroy();
+            }
+
+            // 准备数据
+            const data = {
+                datasets: [{
+                    label: '数据点',
+                    data: xData.map((val, i) => ({ x: val, y: yData[i] })),
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    borderWidth: 1,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            };
+
+            // 计算最佳拟合线
+            const n = xData.length;
+            if (n >= 2) {
+                const sumX = xData.reduce((acc, val) => acc + val, 0);
+                const sumY = yData.reduce((acc, val) => acc + val, 0);
+                const sumXY = xData.reduce((acc, val, i) => acc + val * yData[i], 0);
+                const sumX2 = xData.reduce((acc, val) => acc + val * val, 0);
+
+                const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+                const intercept = (sumY - slope * sumX) / n;
+
+                // 改进：扩展拟合线范围
+                const minX = Math.min(...xData);
+                const maxX = Math.max(...xData);
+                const xRange = maxX - minX;
+
+                // 智能计算延伸量
+                let extension = xRange * 0.1; // 默认为范围的10%
+                if (xRange < 1) extension = Math.max(0.1, xRange * 0.5); // 小范围数据加强延伸
+
+                const extendedMinX = minX - extension;
+                const extendedMaxX = maxX + extension;
+
+                // 计算延伸后的拟合线端点
+                const fitData = [
+                    { x: extendedMinX, y: slope * extendedMinX + intercept },
+                    { x: extendedMaxX, y: slope * extendedMaxX + intercept }
+                ];
+
+                data.datasets.push({
+                    label: '最佳拟合线',
+                    data: fitData,
+                    borderColor: '#ef4444',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    tension: 0,
+                    fill: false,
+                    // 关键修改：设置mode为'linear'以连接点成线
+                    mode: 'linear',
+                    // 在scatter图表中单独为拟合线设置渲染为线
+                    type: 'line' // 额外设置图表类型为line
+                });
+            }
+
+            // 配置图表
+            const config = {
+                type: 'scatter',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: labelX
+                            },
+                            grid: {
+                                display: true,
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: labelY
+                            },
+                            grid: {
+                                display: true,
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function (context) {
+                                    return `X: ${context.parsed.x.toFixed(2)}, Y: ${context.parsed.y.toFixed(2)}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            // 创建图表
+            correlationChart = new Chart(ctx, config);
+        }
+
+        // 计算相关性并绘制图表
+        async function calculateAndShowCorrelation() {
+    const attribute1 = document.getElementById('attributeSelect1').value;
+    const attribute2 = document.getElementById('attributeSelect2').value;
+
+    // 1. 基本校验
+    if (!attribute1 || !attribute2) {
+        alert('请选择两个土壤属性');
+        return;
+    }
+
+    if (attribute1 === attribute2) {
+        alert('请选择不同的土壤属性');
+        return;
+    }
+
+    const code1 = attributeCodeMap[attribute1];
+    const code2 = attributeCodeMap[attribute2];
+
+    if (!code1 || !code2) {
+        alert('属性映射错误，请重试');
+        return;
+    }
+
+    try {
+        // 2. 调用后端相关性接口
+        const params = new URLSearchParams({
+            dataset: 'soil',
+            attrX: code1,
+            attrY: code2
+            // 如果以后要按县/乡/村筛选，可以在这里继续 append
+        });
+
+        const res = await fetch(`${BASE_URL}/api/analysis/correlation?` + params.toString(), {
+            headers: getAuthHeaders()
+        });
+
+        if (!res.ok) {
+            throw new Error(`后端相关性接口调用失败，状态码: ${res.status}`);
+        }
+
+        const json = await res.json();
+        const dto = json.data || json;   // 兼容：直接返回 DTO 或 CommonResponse<DTO>
+
+        if (!dto || !Array.isArray(dto.pairs)) {
+            throw new Error('后端返回的数据格式不正确：缺少 pairs 数组');
+        }
+
+        // 3. 从后端返回的 pairs 里取出 x/y，用于画散点图
+        const xData = dto.pairs.map(p => p.x);
+        const yData = dto.pairs.map(p => p.y);
+
+        if (xData.length < 2) {
+            alert(`没有足够的有效数据点进行相关性分析 (需要至少2个点，当前有 ${xData.length} 个点)`);
+            document.getElementById('correlationResults').classList.add('hidden');
+            return;
+        }
+
+        const r = dto.r ?? 0;
+        const r2 = r * r;
+
+        // 4. 显示结果（用你现在页面的这些 id）
+        document.getElementById('correlationValue').textContent = r.toFixed(4);
+        document.getElementById('determinationValue').textContent = r2.toFixed(4);
+        document.getElementById('dataPointCount').textContent = dto.n ?? xData.length;
+
+        // 这个解释函数你原来就有，可以继续用
+        if (typeof interpretCorrelation === 'function') {
+            document.getElementById('correlationInterpretation').textContent =
+                interpretCorrelation(r);
+        }
+
+        // 5. 绘制图表（用你原来的函数）
+        drawCorrelationChart(xData, yData, attribute1, attribute2);
+
+        // 显示结果区域
+        document.getElementById('correlationResults').classList.remove('hidden');
+    } catch (e) {
+        console.error('相关性计算失败:', e);
+        alert('相关性计算失败：' + e.message);
+    }
+}
+
+        // 加载土壤数据并渲染表格
+      async function loadAndRenderData() {
+    try {
+        // 显示加载状态
+        document.getElementById('loadingOverlay').classList.remove('hidden');
+        document.getElementById('loadingProgressText').textContent = '正在请求监测点信息...';
+
+        // 先加载监测点信息
+        const pointsLoaded = await loadMonitoringPoints();
+        if (!pointsLoaded) {
+            throw new Error('监测点信息加载失败');
+        }
+
+        document.getElementById('loadingProgressText').textContent = '正在请求土壤数据...';
+
+        // 再加载土壤数据
+        const soilLoaded = await loadSoilData();
+        if (!soilLoaded) {
+            throw new Error('土壤数据加载失败');
+        }
+
+        const soilSamplingTimeOrder = [
+  "before tobacco planting",          // 种烟前
+  "After_tobacco_leaf_harvesting"     // 种烟后
+];
+
+timeOptions = [...new Set(
+  soilDataList
+    .map(item => item.soilSamplingTime)
+    .filter(v => v !== null && v !== undefined && v !== '')
+)].sort((a, b) => {
+  const ia = soilSamplingTimeOrder.indexOf(a);
+  const ib = soilSamplingTimeOrder.indexOf(b);
+
+  // 都不在预设顺序里 -> 按字母兜底排序
+  if (ia === -1 && ib === -1) return String(a).localeCompare(String(b));
+  // 不在预设的排后面
+  if (ia === -1) return 1;
+  if (ib === -1) return -1;
+
+  return ia - ib;
+});
+
+renderTimeFilterOptions();
+
+        document.getElementById('loadingProgressText').textContent = '正在渲染表格...';
+
+        // 所有支持的属性
+        const allAttributes = Object.keys(soilAttributeMap);
+
+        // 1) 先统计哪些属性在土壤数据里真的出现过（有数值）
+        const attributesWithData = new Set();
+        soilDataList.forEach(item => {
+            if (item.value !== null && item.value !== undefined && item.value !== '') {
+                attributesWithData.add(item.soilAttribute);
+            }
+        });
+
+        // 表格中只展示有数据的属性列
+        displayAttributes = allAttributes.filter(attr => attributesWithData.has(attr));
+
+        // 2) 生成表头里的属性列（这里只管 <th>，不使用 group、rowHtml）
+        let attributeHeaders = '';
+        displayAttributes.forEach(attribute => {
+            attributeHeaders += `
+                <th scope="col"
+                    class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    ${soilAttributeMap[attribute] || attribute}
+                </th>
+            `;
+        });
+
+        // 更新表头：去掉“采样日期”列，只保留“采样时间描述”
+        document.querySelector('thead tr').innerHTML = `
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                监测点ID
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                采样时间描述
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                海拔(m)
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                烟田类型
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                县区
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                镇
+            </th>
+            <th scope="col"
+                class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                村
+            </th>
+            ${attributeHeaders}
+        `;
+
+        // 3) 开始渲染表格行
+const tableBody = document.getElementById('soilDataTableBody');
+tableBody.innerHTML = '';
+
+// 按监测点 + SoilSamplingTime + 采样日期分组
+const groupedData = {};
+soilDataList.forEach(item => {
+    // 日期更稳的截取方式（不依赖一定有 T）
+    const dateKey = item.samplingDate
+        ? String(item.samplingDate).slice(0, 10)
+        : 'unknown';
+
+    // 把 SoilSamplingTime 纳入分组 key，避免同一天不同阶段互相覆盖
+    const timeKey = item.soilSamplingTime || 'unknown_time';
+
+    const key = `${item.monitoringPointID}-${timeKey}-${dateKey}`;
+
+    if (!groupedData[key]) {
+        groupedData[key] = {
+            monitoringPointID: item.monitoringPointID,
+            samplingDate: item.samplingDate,
+            soilSamplingTime: item.soilSamplingTime,
+            attributes: {}
+        };
+    }
+
+    groupedData[key].attributes[item.soilAttribute] = {
+        value: item.value,
+        classification: item.classification
+    };
+});
+
+
+const groups = Object.values(groupedData).sort((a, b) => {
+    const idA = Number(a.monitoringPointID);
+    const idB = Number(b.monitoringPointID);
+    if (idA !== idB) return idA - idB;
+
+    const tA = a.soilSamplingTime || '';
+    const tB = b.soilSamplingTime || '';
+
+    const ia = soilSamplingTimeOrder.indexOf(tA);
+    const ib = soilSamplingTimeOrder.indexOf(tB);
+
+    if (ia !== ib) {
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+    }
+
+    const dA = a.samplingDate ? String(a.samplingDate) : '';
+    const dB = b.samplingDate ? String(b.samplingDate) : '';
+    return dA.localeCompare(dB);
+});
+
+// ✅ 存到全局变量里，后面分页和按时间筛选都用它
+groupedRows = groups;
+filteredRows = groups;
+currentPage = 1;
+
+// ✅ 真正往 table 里渲染的是这个函数（你前面已经按我说的加好了）
+renderTablePage();
+
+        // 渲染属性选择框（用纯中文）
+        renderAttributeSelect(document.getElementById('attributeSelect'));
+        renderAttributeSelect(document.getElementById('attributeSelect1'));
+        renderAttributeSelect(document.getElementById('attributeSelect2'));
+
+        // 更新最后更新时间
+        document.getElementById('lastUpdate').textContent =
+            `上次更新: ${new Date().toLocaleString()}`;
+
+    } catch (error) {
+        console.error('加载数据失败:', error);
+        alert(`获取数据失败: ${error.message}`);
+    } finally {
+        // 隐藏加载状态
+        document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+}
+
+function renderTablePage() {
+    const tableBody = document.getElementById('soilDataTableBody');
+    if (!tableBody) return;
+
+    const total = filteredRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const start = (currentPage - 1) * pageSize;
+    const end = Math.min(start + pageSize, total);
+    const pageGroups = filteredRows.slice(start, end);
+
+    tableBody.innerHTML = '';
+
+    pageGroups.forEach(group => {
+        const row = document.createElement('tr');
+        row.className = 'hover:bg-gray-50 smooth-transition';
+
+        // 获取监测点信息
+        const pointInfo = monitoringPoints[group.monitoringPointID] || {
+            elevation: '/',
+            tobaccoFieldType: '/',
+            countyDistrict: '/',
+            town: '/',
+            village: '/'
+        };
+
+        let rowHtml = `
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                ${group.monitoringPointID}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                ${getSoilSamplingTimeLabel(group.soilSamplingTime)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${pointInfo.elevation}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${getTobaccoFieldTypeLabel(pointInfo.tobaccoFieldType)}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${pointInfo.countyDistrict}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${pointInfo.town}
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                ${pointInfo.village}
+            </td>
+        `;
+
+        // 为每个【有数据】的属性生成单元格（displayAttributes 是全局的）
+        displayAttributes.forEach(attribute => {
+            const attrData = group.attributes[attribute];
+            if (attrData && attrData.value !== null && attrData.value !== undefined) {
+                const value = Number(attrData.value).toFixed(2);
+                const classification = classificationMap[attrData.classification] || attrData.classification || '';
+                const badgeClass = attrData.classification || 'medium';
+
+                rowHtml += `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="text-sm text-gray-900">${value}</span>
+                        ${classification ? `<span class="classification-badge ${badgeClass}">${classification}</span>` : ''}
+                    </td>
+                `;
+            } else {
+                rowHtml += `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">/</td>
+                `;
+            }
+        });
+
+        row.innerHTML = rowHtml;
+        tableBody.appendChild(row);
+    });
+
+    // 更新分页信息显示
+    const totalRecordsSpan = document.getElementById('totalRecords');
+    const pageInfoSpan = document.getElementById('pageInfo');
+    const prevBtn = document.getElementById('prevPageBtn');
+    const nextBtn = document.getElementById('nextPageBtn');
+
+    if (totalRecordsSpan) totalRecordsSpan.textContent = total;
+    if (pageInfoSpan) pageInfoSpan.textContent = `第 ${currentPage} / ${totalPages} 页`;
+    if (prevBtn) prevBtn.disabled = currentPage <= 1;
+    if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+}
+
+        // 事件监听 - 筛选类型变化
+        document.getElementById('filterType').addEventListener('change', renderFilterValues);
+        // 事件监听 - 计算统计值
+        document.getElementById('calculateBtn').addEventListener('click', async () => {
+    const attributeName = document.getElementById('attributeSelect').value;
+    const filterType = document.getElementById('filterType').value;
+    const filterValue = document.getElementById('filterValue').value;
+
+    if (!attributeName) {
+        alert('请选择土壤属性');
+        return;
+    }
+    if (filterType !== 'none' && !filterValue) {
+        alert('请选择筛选值');
+        return;
+    }
+
+    try {
+        const stats = await calculateStats(attributeName, filterType, filterValue);
+
+        const statsElements = [
+            document.getElementById('avgValue'),
+            document.getElementById('maxValue'),
+            document.getElementById('minValue'),
+            document.getElementById('maxPointId'),
+            document.getElementById('minPointId')
+        ];
+
+        statsElements.forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(10px)';
+            el.style.transition = 'all 0.3s ease-out';
+        });
+
+        setTimeout(() => {
+            document.getElementById('avgValue').textContent = stats.avg;
+            document.getElementById('maxValue').textContent = stats.max;
+            document.getElementById('minValue').textContent = stats.min;
+            document.getElementById('maxPointId').textContent =
+                stats.maxPointId ? `监测点ID: ${stats.maxPointId}` : '';
+            document.getElementById('minPointId').textContent =
+                stats.minPointId ? `监测点ID: ${stats.minPointId}` : '';
+
+            statsElements.forEach(el => {
+                el.style.opacity = '1';
+                el.style.transform = 'translateY(0)';
+            });
+        }, 300);
+
+    } catch (e) {
+        console.error('计算统计值时出错:', e);
+        alert('计算统计值失败：' + e.message);
+    }
+});
+
+        // 相关性计算按钮事件
+        document.getElementById('correlationBtn').addEventListener('click', calculateAndShowCorrelation);
+
+        // 刷新按钮事件
+        document.getElementById('refreshBtn').addEventListener('click', loadAndRenderData);
+
+        // 页面加载完成后渲染表格
+        document.addEventListener('DOMContentLoaded', loadAndRenderData);
+
+        window.addEventListener('DOMContentLoaded', function () {
+            const logoutBtn = document.getElementById('logoutBtn');
+            if (logoutBtn) {
+                logoutBtn.addEventListener('click', logout);
+            }
+        });
+        document.getElementById('applyTimeFilterTable').addEventListener('click', () => {
+    const sel = document.getElementById('timeFilterTable');
+    const value = sel ? sel.value : '';
+
+    if (!value) {
+        filteredRows = groupedRows; // 全部时间
+    } else {
+        filteredRows = groupedRows.filter(g => (g.soilSamplingTime || '') === value);
+    }
+    currentPage = 1;
+    renderTablePage();
+});
+
+document.getElementById('clearTimeFilterTable').addEventListener('click', () => {
+    const sel = document.getElementById('timeFilterTable');
+    if (sel) sel.value = '';
+    filteredRows = groupedRows;
+    currentPage = 1;
+    renderTablePage();
+});
+
+// ✅ 分页按钮
+document.getElementById('prevPageBtn').addEventListener('click', () => {
+    currentPage--;
+    renderTablePage();
+});
+
+document.getElementById('nextPageBtn').addEventListener('click', () => {
+    currentPage++;
+    renderTablePage();
+});
+
+document.getElementById('pageSizeSelect').addEventListener('change', (e) => {
+    pageSize = parseInt(e.target.value || '20', 10);
+    currentPage = 1;
+    renderTablePage();
+});
+    </script>
+</body>
+
+</html>

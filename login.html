@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧烟田管理系统 - 登录</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <style>
+        /* 自定义渐变背景 */
+        .login-bg {
+            background: linear-gradient(135deg, #00c6a7, #0072ff);
+        }
+
+        /* 错误信息样式 */
+        .error-message {
+            color: #dc2626;
+            font-size: 0.9rem;
+            height: 1.5rem;
+            display: none;
+        }
+    </style>
+</head>
+
+<body class="login-bg font-sans antialiased">
+    <div class="flex items-center justify-center h-screen">
+        <div class="bg-white shadow-md rounded-lg p-8 md:p-12 w-full max-w-md">
+            <h2 class="text-3xl font-bold text-center text-gray-800 mb-6">
+                智慧烟田管理系统登录
+            </h2>
+
+            <form id="loginForm" class="space-y-4">
+                <!-- 账号输入框 -->
+                <div class="relative">
+                    <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400">
+                        <i class="fas fa-user"></i>
+                    </span>
+                    <input type="text" id="account"
+                        class="w-full pl-10 pr-4 py-2 border rounded-md focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                        placeholder="请输入账号" required>
+                    <div class="error-message" id="accountError">账号不能为空</div>
+                </div>
+
+                <!-- 密码输入框 -->
+                <div class="relative">
+                    <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400">
+                        <i class="fas fa-lock"></i>
+                    </span>
+                    <input type="password" id="password"
+                        class="w-full pl-10 pr-4 py-2 border rounded-md focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+                        placeholder="请输入密码" required>
+                    <div class="error-message" id="passwordError">密码不能为空</div>
+                </div>
+
+                <!-- 错误提示区域 -->
+                <div id="loginError" class="error-message text-center"></div>
+
+                <!-- 登录按钮 -->
+                <button type="button"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-md focus:outline-none focus:shadow-outline"
+                    onclick="handleLogin()">
+                    登录系统
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        window.addEventListener('load', checkLoginStatus);
+        const BASE_URL = "http://localhost:8081/api"; 
+        // 前端验证及登录处理
+        function handleLogin() {
+            // 清除旧错误信息
+            document.querySelectorAll('.error-message').forEach(el => el.style.display = 'none');
+
+            // 验证输入
+            const account = document.getElementById('account').value.trim();
+            const password = document.getElementById('password').value.trim();
+            let isValid = true;
+
+            if (account === '') {
+                document.getElementById('accountError').style.display = 'block';
+                isValid = false;
+            }
+            if (password === '') {
+                document.getElementById('passwordError').style.display = 'block';
+                isValid = false;
+            }
+
+            if (!isValid) return;
+            // 发送登录请求
+            fetch(`${BASE_URL}/user/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ account, password })
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误：${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        // 确保isAdmin是布尔类型（避免后端返回字符串导致的判断错误）
+                        const isAdmin = Boolean(data.data.admin); // 强制转为布尔值
+                        const token = data.token;
+
+                        sessionStorage.setItem('token', token);
+
+                        if (isAdmin) {
+                            window.location.href = "index.html";
+
+                            // router.push('/dashboard');
+                        } else {
+                            throw new Error('非管理员用户禁止登录'); // 统一错误处理
+                        }
+                    } else {
+                        throw new Error(data.message || '登录失败，请重试');
+                    }
+                })
+                .catch(error => {
+                    console.error('登录失败:', error);
+                    document.getElementById('loginError').textContent = error.message;
+                    document.getElementById('loginError').style.display = 'block';
+                });
+        }
+
+        function checkLoginStatus() {
+            const token = sessionStorage.getItem('token');
+            if (!token) return; // 无Token时直接返回，不发送请求
+
+            fetch(`${BASE_URL}/user/verifyToken`, {
+                method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            })
+                .then(response => {
+                    if (!response.ok) throw new Error(`HTTP错误：${response.status}`);
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        window.location.href = "index.html"; // Token有效，跳转主页
+                    } else {
+                        // Token无效，清除并显示错误
+                        sessionStorage.removeItem('token'); // 使用sessionStorage
+                        document.getElementById('loginError').textContent = data.message || '登录状态失效';
+                        document.getElementById('loginError').style.display = 'block';
+                    }
+                })
+                .catch(error => {
+                    console.error('验证失败', error);
+                    sessionStorage.removeItem('token'); // 使用sessionStorage
+                    // 只在有Token时显示错误，避免首次访问时提示
+                    if (token) {
+                        document.getElementById('loginError').textContent = '登录状态失效，请重新登录';
+                        document.getElementById('loginError').style.display = 'block';
+                    }
+                });
+        }
+
+        function logout() {
+            sessionStorage.removeItem('token'); // 手动清除
+            window.location.href = "login.html";
+        }
+    </script>
+</body>
+
+</html>
